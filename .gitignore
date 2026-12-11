@@ -4,3 +4,4 @@ node_modules/
 npm-debug.log*
 
 bot_session/
+bot_session_nova/
