@@ -10,6 +10,7 @@ let qrValue = null;
 let pairingCode = null;
 let lastError = null;
 let starting = false;
+let pairingRequested = false;
 let currentMode = null;
 let messageHandler = null;
 
@@ -48,6 +49,7 @@ export async function startWhatsApp(mode = "qr", phone = "") {
   currentMode = mode;
   pairingCode = null;
   qrValue = null;
+  pairingRequested = false;
   lastError = null;
   connectionState = "connecting";
 
@@ -69,14 +71,24 @@ export async function startWhatsApp(mode = "qr", phone = "") {
         qrValue = update.qr;
         connectionState = "waiting_qr";
       }
-      if (update.connection === "connecting" && mode === "pairing" && !pairingCode && !state.creds.registered) {
+      if (update.connection === "connecting" && mode === "pairing" && !pairingCode && !pairingRequested && !state.creds.registered) {
+        pairingRequested = true;
+        const activeSocket = sock;
         try {
-          const code = await sock.requestPairingCode(phone);
+          // Baileys emite "connecting" antes de que el WebSocket termine de abrirse.
+          // Esperamos explícitamente a que el transporte esté listo antes del RPC.
+          await activeSocket.waitForSocketOpen();
+          if (sock !== activeSocket || connectionState === "connected") return;
+          const code = await activeSocket.requestPairingCode(phone);
+          if (sock !== activeSocket) return;
           pairingCode = code;
           connectionState = "waiting_pairing";
+          lastError = null;
         } catch (error) {
-          lastError = error.message;
+          if (sock !== activeSocket) return;
+          lastError = error?.message || "No se pudo solicitar el código de vinculación.";
           connectionState = "error";
+          console.error("Error al solicitar código de WhatsApp:", lastError);
         }
       }
       if (update.connection === "open") {
