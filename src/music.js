@@ -30,7 +30,7 @@ export async function searchSongs(query) {
   }
 
   const songs = await response.json();
-  return songs.filter(song => song.audio_url || song.audio_path);
+  return songs.filter(song => song.audio_url);
 }
 
 function safeFilename(value) {
