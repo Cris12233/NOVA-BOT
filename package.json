@@ -1,18 +1,19 @@
 {
   "name": "nova-bot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "NOVA BOT - WhatsApp entertainment bot connected to NOVA MUSIC",
+  "description": "NOVA BOT - WhatsApp music bot connected to NOVA MUSIC",
   "type": "module",
-  "engines": {
-    "node": ">=20"
-  },
+  "engines": { "node": ">=20" },
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js"
   },
   "dependencies": {
+    "@whiskeysockets/baileys": "7.2.0",
     "dotenv": "^16.4.7",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
   }
 }
