@@ -144,7 +144,9 @@ async function handleMessage(from, rawText) {
   return sendText(from, "🎵 Puedo buscar canciones y enviarlas como archivo por WhatsApp. Escribe *ayuda* para ver los comandos.");
 }
 
-setMessageHandler(handleMessage);\n\napp.listen(port, "0.0.0.0", () => {
+setMessageHandler(handleMessage);
+
+app.listen(port, "0.0.0.0", () => {
   console.log(`NOVA BOT escuchando en el puerto ${port}`);
   // Si ya existía una sesión guardada, reconectar automáticamente.
   resumeWhatsApp().then(() => console.log("Revisando sesión guardada de WhatsApp…"))
