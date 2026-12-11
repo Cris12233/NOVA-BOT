@@ -13,3 +13,5 @@ alter table public.nova_bot_access enable row level security;
 
 -- Solo el servidor de NOVA BOT, usando su clave privada, debe gestionar esta tabla.
 revoke all on table public.nova_bot_access from anon, authenticated;
+
+grant all on table public.nova_bot_access to service_role;
