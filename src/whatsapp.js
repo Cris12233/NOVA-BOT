@@ -69,7 +69,6 @@ export async function startWhatsApp(mode = "qr", phone = "") {
       auth: state,
       logger: pino({ level: "silent" }),
       browser: Browsers.ubuntu("NOVA BOT"),
-      printQRInTerminal: false,
       markOnlineOnConnect: false,
       syncFullHistory: false
     });
@@ -91,13 +90,12 @@ export async function startWhatsApp(mode = "qr", phone = "") {
           console.error("No se pudo mostrar el QR en la terminal:", error.message);
         }
       }
-      if (update.connection === "connecting" && mode === "pairing" && !pairingCode && !pairingRequested && !state.creds.registered) {
+      // En Baileys, el evento "qr" también se emite en modo de código.
+      // La documentación oficial indica usarlo como señal para pedir el código,
+      // no el evento "connecting" ni una espera manual del WebSocket.
+      if (update.qr && mode === "pairing" && !pairingCode && !pairingRequested && !state.creds.registered) {
         pairingRequested = true;
         try {
-          // Baileys emite "connecting" antes de que el WebSocket termine de abrirse.
-          // Esperamos explícitamente a que el transporte esté listo antes del RPC.
-          await activeSocket.waitForSocketOpen();
-          if (sock !== activeSocket || connectionState === "connected") return;
           const code = await activeSocket.requestPairingCode(phone);
           if (sock !== activeSocket) return;
           pairingCode = code;
