@@ -70,6 +70,14 @@ export async function startWhatsApp(mode = "qr", phone = "") {
       if (update.qr && mode === "qr") {
         qrValue = update.qr;
         connectionState = "waiting_qr";
+        try {
+          const terminalQr = await QRCode.toString(update.qr, { type: "utf8" });
+          console.log("\n📱 NOVA BOT · ESCANEA ESTE CÓDIGO QR DESDE WHATSAPP\n");
+          console.log(terminalQr);
+          console.log("Abre WhatsApp → Dispositivos vinculados → Vincular dispositivo.\n");
+        } catch (error) {
+          console.error("No se pudo mostrar el QR en la terminal:", error.message);
+        }
       }
       if (update.connection === "connecting" && mode === "pairing" && !pairingCode && !pairingRequested && !state.creds.registered) {
         pairingRequested = true;
@@ -84,6 +92,8 @@ export async function startWhatsApp(mode = "qr", phone = "") {
           pairingCode = code;
           connectionState = "waiting_pairing";
           lastError = null;
+          console.log("\n🔢 NOVA BOT · CÓDIGO DE VINCULACIÓN: " + code + "\n");
+          console.log("En WhatsApp: Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono.\n");
         } catch (error) {
           if (sock !== activeSocket) return;
           lastError = error?.message || "No se pudo solicitar el código de vinculación.";
@@ -104,7 +114,10 @@ export async function startWhatsApp(mode = "qr", phone = "") {
         qrValue = null;
         pairingCode = null;
         if (statusCode === DisconnectReason.loggedOut) {
-          lastError = "La sesión fue cerrada desde WhatsApp. Vuelve a vincular el dispositivo.";
+          lastError = "La sesión fue cerrada desde WhatsApp. Escribe qr o codigo + número en la terminal para vincular de nuevo.";
+          state.creds.registered = false;
+          await saveCreds().catch(() => {});
+          console.log("🔒 Sesión anterior cerrada. Para volver a vincular, escribe: qr");
         }
         sock = null;
         if (connectionState === "disconnected") {
