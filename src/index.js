@@ -123,6 +123,7 @@ async function handleMessage(from, rawText) {
   const isAdmin = Boolean(adminNumber && normalizePhone(from) === adminNumber);
   if (isAdmin) { const reply = await handleAdminCommand(from, text); if (reply) return reply; }
   if (["hola","buenas","hey","holi","menu","menú","ayuda","help"].includes(lower)) return sendText(from, helpText(isAdmin));
+  if (lower === "acceso" && isAdmin) return sendText(from, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
   if (lower === "acceso") return denyAndRegister(from);
   const requestsMusic = lower.startsWith("buscar ") || lower.startsWith("enviar ");
   if (requestsMusic && !isAdmin && !(await hasWhatsAppAccess(from))) return denyAndRegister(from);
