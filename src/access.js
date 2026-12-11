@@ -28,7 +28,11 @@ async function dbRequest(url, options = {}) {
 }
 
 export function normalizePhone(value) {
-  return String(value || "").replace(/[^0-9]/g, "").slice(0, 20);
+  let phone = String(value || "").replace(/[^0-9]/g, "").slice(0, 20);
+  // WhatsApp puede entregar números móviles mexicanos con el prefijo antiguo 521.
+  // NOVA_ADMIN_NUMBER y el formato actual usan 52 + 10 dígitos.
+  if (phone.length === 13 && phone.startsWith("521")) phone = "52" + phone.slice(3);
+  return phone;
 }
 
 async function findRecord(phone) {
