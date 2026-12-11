@@ -2,6 +2,7 @@ import makeWASocket, { DisconnectReason, useMultiFileAuthState, Browsers } from 
 import pino from "pino";
 import QRCode from "qrcode";
 import path from "node:path";
+import { rm } from "node:fs/promises";
 
 const authDir = path.resolve(process.env.BOT_AUTH_DIR || "./bot_session_nova");
 let sock = null;
@@ -54,6 +55,15 @@ export async function startWhatsApp(mode = "qr", phone = "") {
   connectionState = "connecting";
 
   try {
+    // Una vinculación nueva debe empezar sin credenciales caducadas.
+    if (mode === "pairing") {
+      const previousSocket = sock;
+      sock = null;
+      if (previousSocket) {
+        try { previousSocket.end(undefined); } catch {}
+      }
+      await rm(authDir, { recursive: true, force: true });
+    }
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
     sock = makeWASocket({
       auth: state,
@@ -64,9 +74,11 @@ export async function startWhatsApp(mode = "qr", phone = "") {
       syncFullHistory: false
     });
 
+    const activeSocket = sock;
     sock.ev.on("creds.update", saveCreds);
 
     sock.ev.on("connection.update", async (update) => {
+      if (sock !== activeSocket) return;
       if (update.qr && mode === "qr") {
         qrValue = update.qr;
         connectionState = "waiting_qr";
@@ -81,7 +93,6 @@ export async function startWhatsApp(mode = "qr", phone = "") {
       }
       if (update.connection === "connecting" && mode === "pairing" && !pairingCode && !pairingRequested && !state.creds.registered) {
         pairingRequested = true;
-        const activeSocket = sock;
         try {
           // Baileys emite "connecting" antes de que el WebSocket termine de abrirse.
           // Esperamos explícitamente a que el transporte esté listo antes del RPC.
@@ -114,10 +125,10 @@ export async function startWhatsApp(mode = "qr", phone = "") {
         qrValue = null;
         pairingCode = null;
         if (statusCode === DisconnectReason.loggedOut) {
-          lastError = "La sesión fue cerrada desde WhatsApp. Escribe qr o codigo + número en la terminal para vincular de nuevo.";
+          lastError = "La sesión anterior caducó. Solicita un nuevo código de vinculación.";
           state.creds.registered = false;
           await saveCreds().catch(() => {});
-          console.log("🔒 Sesión anterior cerrada. Para volver a vincular, escribe: qr");
+          console.log("🔒 Credenciales anteriores caducadas; iniciaremos una vinculación nueva con codigo + número.");
         }
         sock = null;
         if (connectionState === "disconnected") {
