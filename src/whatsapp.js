@@ -13,7 +13,15 @@ let starting = false;
 let currentMode = null;
 let messageHandler = null;
 
-export async function resumeWhatsApp() {\n  const { state } = await useMultiFileAuthState(authDir);\n  if (state.creds.registered) return startWhatsApp("qr");\n  return getWhatsAppStatus();\n}\n\nexport function getWhatsAppStatus() {
+export function setMessageHandler(handler) { messageHandler = handler; }
+
+export async function resumeWhatsApp() {
+  const { state } = await useMultiFileAuthState(authDir);
+  if (state.creds.registered) return startWhatsApp("qr");
+  return getWhatsAppStatus();
+}
+
+export function getWhatsAppStatus() {
   return {
     status: connectionState,
     mode: currentMode,
