@@ -68,7 +68,7 @@ export async function startWhatsApp(mode = "qr", phone = "") {
     sock = makeWASocket({
       auth: state,
       logger: pino({ level: "silent" }),
-      browser: Browsers.ubuntu("NOVA BOT"),
+      browser: Browsers.macOS("Chrome"),
       markOnlineOnConnect: false,
       syncFullHistory: false
     });
