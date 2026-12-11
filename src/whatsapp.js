@@ -1,77 +1,150 @@
-const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v23.0";
-const TOKEN = process.env.WHATSAPP_TOKEN;
-const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID;
+import makeWASocket, { DisconnectReason, useMultiFileAuthState, Browsers } from "@whiskeysockets/baileys";
+import pino from "pino";
+import QRCode from "qrcode";
+import path from "node:path";
 
-function apiUrl(path) {
-  return `https://graph.facebook.com/${GRAPH_VERSION}/${path}`;
+const authDir = path.resolve(process.env.BOT_AUTH_DIR || "./bot_session");
+let sock = null;
+let connectionState = "disconnected";
+let qrValue = null;
+let pairingCode = null;
+let lastError = null;
+let starting = false;
+let currentMode = null;
+let messageHandler = null;
+
+export function getWhatsAppStatus() {
+  return {
+    status: connectionState,
+    mode: currentMode,
+    linked: connectionState === "connected",
+    pairingCode,
+    lastError
+  };
 }
 
-async function graphRequest(path, options = {}) {
-  if (!TOKEN || !PHONE_NUMBER_ID) throw new Error("Faltan las credenciales de WhatsApp Cloud API.");
-  const response = await fetch(apiUrl(path), {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${TOKEN}`,
-      ...(options.headers || {})
-    },
-    signal: options.signal || AbortSignal.timeout(30000)
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error?.message || `WhatsApp API respondió ${response.status}.`);
-  return data;
+export async function getWhatsAppQrDataUrl() {
+  if (!qrValue) return null;
+  return QRCode.toDataURL(qrValue, { width: 320, margin: 2 });
+}
+
+export async function startWhatsApp(mode = "qr", phone = "") {
+  if (starting) throw new Error("Ya hay un intento de conexión en curso.");
+  if (connectionState === "connected") throw new Error("NOVA BOT ya está conectado a WhatsApp.");
+  if (!["qr", "pairing"].includes(mode)) throw new Error("Método de conexión no válido.");
+  if (mode === "pairing" && !/^\\d{10,15}$/.test(phone)) {
+    throw new Error("Escribe el número completo con código de país, solo números. México: 52 + 10 dígitos.");
+  }
+
+  starting = true;
+  currentMode = mode;
+  pairingCode = null;
+  qrValue = null;
+  lastError = null;
+  connectionState = "connecting";
+
+  try {
+    const { state, saveCreds } = await useMultiFileAuthState(authDir);
+    sock = makeWASocket({
+      auth: state,
+      logger: pino({ level: "silent" }),
+      browser: Browsers.ubuntu("NOVA BOT"),
+      printQRInTerminal: false,
+      markOnlineOnConnect: false,
+      syncFullHistory: false
+    });
+
+    sock.ev.on("creds.update", saveCreds);
+
+    sock.ev.on("connection.update", async (update) => {
+      if (update.qr && mode === "qr") {
+        qrValue = update.qr;
+        connectionState = "waiting_qr";
+      }
+      if (update.connection === "connecting" && mode === "pairing" && !pairingCode && !state.creds.registered) {
+        try {
+          const code = await sock.requestPairingCode(phone);
+          pairingCode = code;
+          connectionState = "waiting_pairing";
+        } catch (error) {
+          lastError = error.message;
+          connectionState = "error";
+        }
+      }
+      if (update.connection === "open") {
+        connectionState = "connected";
+        qrValue = null;
+        pairingCode = null;
+        lastError = null;
+        console.log("NOVA BOT conectado a WhatsApp.");
+      }
+      if (update.connection === "close") {
+        const statusCode = update.lastDisconnect?.error?.output?.statusCode;
+        connectionState = statusCode === DisconnectReason.loggedOut ? "logged_out" : "disconnected";
+        qrValue = null;
+        pairingCode = null;
+        if (statusCode === DisconnectReason.loggedOut) {
+          lastError = "La sesión fue cerrada desde WhatsApp. Vuelve a vincular el dispositivo.";
+        }
+        sock = null;
+        if (connectionState === "disconnected") {
+          setTimeout(() => {
+            if (!sock && state.creds.registered) {
+              startWhatsApp("qr").catch((error) => {
+                lastError = error.message;
+                connectionState = "error";
+              });
+            }
+          }, 4000);
+        }
+      }
+    });
+
+    sock.ev.on("messages.upsert", async ({ messages, type }) => {
+      if (type !== "notify" || !messageHandler) return;
+      for (const message of messages || []) {
+        if (!message.message || message.key?.fromMe) continue;
+        const jid = message.key?.remoteJid;
+        if (!jid || jid.endsWith("@g.us") || jid === "status@broadcast") continue;
+        const phoneJid = message.key?.remoteJidAlt || jid;
+        const from = String(phoneJid).split("@")[0].replace(/\\D/g, "");
+        const text = message.message.conversation ||
+          message.message.extendedTextMessage?.text ||
+          message.message.ephemeralMessage?.message?.conversation ||
+          message.message.ephemeralMessage?.message?.extendedTextMessage?.text || "";
+        if (!from || !text) continue;
+        try {
+          await messageHandler(from, text);
+        } catch (error) {
+          console.error("Error procesando mensaje:", error.message);
+          try { await sendText(from, "Ups, tuve un problema procesando eso. Intenta de nuevo."); } catch {}
+        }
+      }
+    });
+    return getWhatsAppStatus();
+  } catch (error) {
+    starting = false;
+    connectionState = "error";
+    lastError = error.message;
+    throw error;
+  } finally {
+    starting = false;
+  }
 }
 
 export async function sendText(to, body) {
-  return graphRequest(`${PHONE_NUMBER_ID}/messages`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      recipient_type: "individual",
-      to,
-      type: "text",
-      text: { preview_url: false, body: String(body).slice(0, 4000) }
-    })
-  });
+  if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
+  const jid = `${String(to).replace(/\\D/g, "")}@s.whatsapp.net`;
+  return sock.sendMessage(jid, { text: String(body).slice(0, 4000) });
 }
 
 export async function sendDocument(to, bytes, filename, mimeType, caption) {
-  const form = new FormData();
-  form.append("messaging_product", "whatsapp");
-  form.append("type", mimeType);
-  form.append("file", new Blob([bytes], { type: mimeType }), filename);
-
-  const media = await graphRequest(`${PHONE_NUMBER_ID}/media`, {
-    method: "POST",
-    body: form
+  if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
+  const jid = `${String(to).replace(/\\D/g, "")}@s.whatsapp.net`;
+  return sock.sendMessage(jid, {
+    document: Buffer.from(bytes),
+    mimetype: mimeType || "application/octet-stream",
+    fileName: filename,
+    caption: String(caption || "").slice(0, 900)
   });
-
-  return graphRequest(`${PHONE_NUMBER_ID}/messages`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to,
-      type: "document",
-      document: {
-        id: media.id,
-        filename,
-        caption: String(caption || "").slice(0, 900)
-      }
-    })
-  });
-}
-
-export function extractIncomingMessages(payload) {
-  const messages = [];
-  for (const entry of payload.entry || []) {
-    for (const change of entry.changes || []) {
-      for (const message of change.value?.messages || []) {
-        if (message.type === "text" && message.text?.body) {
-          messages.push({ from: message.from, text: message.text.body.trim() });
-        }
-      }
-    }
-  }
-  return messages;
 }
