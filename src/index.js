@@ -116,13 +116,13 @@ async function handleAdminCommand(from, text) {
       "\n\nPara autorizar: *aprobar número*");
   }
 
-  const approve = lower.match(/^aprobar\\s+([+\\d\\s()-]+)$/);
+  const approve = lower.match(/^aprobar +([+0-9 ()-]+)$/);
   if (approve) {
     const phone = await approveWhatsAppAccess(approve[1], from);
     return sendText(from, `✅ El número +${phone} ya puede recibir canciones por WhatsApp.`);
   }
 
-  const revoke = lower.match(/^revocar\\s+([+\\d\\s()-]+)$/);
+  const revoke = lower.match(/^revocar +([+0-9 ()-]+)$/);
   if (revoke) {
     const phone = normalizePhone(revoke[1]);
     const found = await revokeWhatsAppAccess(phone);
@@ -138,7 +138,7 @@ async function handleAdminCommand(from, text) {
       rows.map((row, i) => `${i + 1}. +${row.phone}`).join("\n"));
   }
 
-  const status = lower.match(/^estado\\s+([+\\d\\s()-]+)$/);
+  const status = lower.match(/^estado +([+0-9 ()-]+)$/);
   if (status) {
     const phone = normalizePhone(status[1]);
     const value = await getWhatsAppAccessStatus(phone);
