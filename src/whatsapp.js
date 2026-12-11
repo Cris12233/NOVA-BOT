@@ -43,7 +43,6 @@ export async function sendDocument(to, bytes, filename, mimeType, caption) {
 
   const media = await graphRequest(`${PHONE_NUMBER_ID}/media`, {
     method: "POST",
-    method: "POST",
     body: form
   });
 
