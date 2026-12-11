@@ -120,18 +120,27 @@ export async function startWhatsApp(mode = "qr", phone = "") {
         console.log("NOVA BOT conectado a WhatsApp.");
       }
       if (update.connection === "close") {
-        const statusCode = update.lastDisconnect?.error?.output?.statusCode;
+        const disconnectError = update.lastDisconnect?.error;
+        const statusCode = disconnectError?.output?.statusCode;
+        const errorMessage = disconnectError?.message || "sin mensaje";
         connectionState = statusCode === DisconnectReason.loggedOut ? "logged_out" : "disconnected";
         qrValue = null;
         pairingCode = null;
+        lastError = `Cierre de WhatsApp · código: ${statusCode ?? "desconocido"} · motivo: ${errorMessage}`;
+        console.error("NOVA BOT · DETALLE DEL CIERRE:", {
+          statusCode: statusCode ?? null,
+          message: errorMessage,
+          data: disconnectError?.data ?? null,
+          isBoom: disconnectError?.isBoom ?? null,
+          mode
+        });
         if (statusCode === DisconnectReason.loggedOut) {
-          lastError = "La sesión anterior caducó. Solicita un nuevo código de vinculación.";
           state.creds.registered = false;
           await saveCreds().catch(() => {});
-          console.log("🔒 Credenciales anteriores caducadas; iniciaremos una vinculación nueva con codigo + número.");
+          console.log("🔒 WhatsApp rechazó/cerró esta sesión. Revisa el detalle del cierre arriba.");
         }
         sock = null;
-        if (connectionState === "disconnected") {
+        if (connectionState === "disconnected" && state.creds.registered) {
           setTimeout(() => {
             if (!sock && state.creds.registered) {
               startWhatsApp("qr").catch((error) => {
