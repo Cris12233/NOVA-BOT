@@ -28,7 +28,7 @@ async function dbRequest(url, options = {}) {
 }
 
 export function normalizePhone(value) {
-  return String(value || "").replace(/\\D/g, "").slice(0, 20);
+  return String(value || "").replace(/[^0-9]/g, "").slice(0, 20);
 }
 
 async function findRecord(phone) {
