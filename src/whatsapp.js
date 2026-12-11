@@ -3,7 +3,7 @@ import pino from "pino";
 import QRCode from "qrcode";
 import path from "node:path";
 
-const authDir = path.resolve(process.env.BOT_AUTH_DIR || "./bot_session");
+const authDir = path.resolve(process.env.BOT_AUTH_DIR || "./bot_session_nova");
 let sock = null;
 let connectionState = "disconnected";
 let qrValue = null;
