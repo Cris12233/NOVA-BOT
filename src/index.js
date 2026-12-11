@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import readline from "node:readline";
 import {
   sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
 } from "./whatsapp.js";
@@ -145,10 +146,51 @@ async function handleMessage(from, rawText) {
 }
 
 setMessageHandler(handleMessage);
+ 
+function showTerminalHelp() {
+  console.log("\n🎵 NOVA BOT · VINCULACIÓN DESDE BOTKEEP");
+  console.log("Escribe uno de estos comandos en la consola:");
+  console.log("  qr                  → mostrar QR para escanear");
+  console.log("  codigo 52XXXXXXXXXX → solicitar código de 8 dígitos");
+  console.log("  estado              → ver estado de WhatsApp");
+  console.log("  ayuda               → mostrar estas opciones\n");
+}
+
+const terminal = readline.createInterface({ input: process.stdin, output: process.stdout });
+terminal.on("line", async (line) => {
+  const command = line.trim();
+  if (!command) return;
+  if (command.toLowerCase() === "ayuda") return showTerminalHelp();
+  if (command.toLowerCase() === "estado") {
+    console.log("Estado de WhatsApp:", getWhatsAppStatus());
+    return;
+  }
+  if (command.toLowerCase() === "qr") {
+    try {
+      await startWhatsApp("qr");
+      console.log("Preparando QR en la terminal…");
+    } catch (error) {
+      console.log("No se pudo iniciar QR:", error.message);
+    }
+    return;
+  }
+  const pairing = command.match(/^codigo\s+([0-9+ ()-]+)$/i);
+  if (pairing) {
+    const phone = pairing[1].replace(/\D/g, "");
+    try {
+      await startWhatsApp("pairing", phone);
+      console.log("Solicitando código de vinculación…");
+    } catch (error) {
+      console.log("No se pudo solicitar el código:", error.message);
+    }
+    return;
+  }
+  console.log("Comando no reconocido. Escribe ayuda.");
+});
 
 app.listen(port, "0.0.0.0", () => {
-  console.log(`NOVA BOT escuchando en el puerto ${port}`);
-  // Si ya existía una sesión guardada, reconectar automáticamente.
+  console.log("NOVA BOT escuchando en el puerto " + port);
+  showTerminalHelp();
   resumeWhatsApp().then(() => console.log("Revisando sesión guardada de WhatsApp…"))
     .catch((error) => console.log("WhatsApp aún no vinculado:", error.message));
 });
