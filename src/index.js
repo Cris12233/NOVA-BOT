@@ -150,7 +150,6 @@ setMessageHandler(handleMessage);
 function showTerminalHelp() {
   console.log("\n🎵 NOVA BOT · VINCULACIÓN DESDE BOTKEEP");
   console.log("Escribe uno de estos comandos en la consola:");
-  console.log("  qr                  → mostrar QR para escanear");
   console.log("  codigo 52XXXXXXXXXX → solicitar código de 8 dígitos");
   console.log("  estado              → ver estado de WhatsApp");
   console.log("  ayuda               → mostrar estas opciones\n");
@@ -163,15 +162,6 @@ terminal.on("line", async (line) => {
   if (command.toLowerCase() === "ayuda") return showTerminalHelp();
   if (command.toLowerCase() === "estado") {
     console.log("Estado de WhatsApp:", getWhatsAppStatus());
-    return;
-  }
-  if (command.toLowerCase() === "qr") {
-    try {
-      await startWhatsApp("qr");
-      console.log("Preparando QR en la terminal…");
-    } catch (error) {
-      console.log("No se pudo iniciar QR:", error.message);
-    }
     return;
   }
   const pairing = command.match(/^codigo\s+([0-9+ ()-]+)$/i);
