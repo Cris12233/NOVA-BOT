@@ -13,7 +13,7 @@ let starting = false;
 let currentMode = null;
 let messageHandler = null;
 
-export function getWhatsAppStatus() {
+export async function resumeWhatsApp() {\n  const { state } = await useMultiFileAuthState(authDir);\n  if (state.creds.registered) return startWhatsApp("qr");\n  return getWhatsAppStatus();\n}\n\nexport function getWhatsAppStatus() {
   return {
     status: connectionState,
     mode: currentMode,
@@ -32,7 +32,7 @@ export async function startWhatsApp(mode = "qr", phone = "") {
   if (starting) throw new Error("Ya hay un intento de conexión en curso.");
   if (connectionState === "connected") throw new Error("NOVA BOT ya está conectado a WhatsApp.");
   if (!["qr", "pairing"].includes(mode)) throw new Error("Método de conexión no válido.");
-  if (mode === "pairing" && !/^\\d{10,15}$/.test(phone)) {
+  if (mode === "pairing" && !/^\d{10,15}$/.test(phone)) {
     throw new Error("Escribe el número completo con código de país, solo números. México: 52 + 10 dígitos.");
   }
 
@@ -107,7 +107,7 @@ export async function startWhatsApp(mode = "qr", phone = "") {
         const jid = message.key?.remoteJid;
         if (!jid || jid.endsWith("@g.us") || jid === "status@broadcast") continue;
         const phoneJid = message.key?.remoteJidAlt || jid;
-        const from = String(phoneJid).split("@")[0].replace(/\\D/g, "");
+        const from = String(phoneJid).split("@")[0].replace(/\D/g, "");
         const text = message.message.conversation ||
           message.message.extendedTextMessage?.text ||
           message.message.ephemeralMessage?.message?.conversation ||
@@ -134,13 +134,13 @@ export async function startWhatsApp(mode = "qr", phone = "") {
 
 export async function sendText(to, body) {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
-  const jid = `${String(to).replace(/\\D/g, "")}@s.whatsapp.net`;
+  const jid = `${String(to).replace(/\D/g, "")}@s.whatsapp.net`;
   return sock.sendMessage(jid, { text: String(body).slice(0, 4000) });
 }
 
 export async function sendDocument(to, bytes, filename, mimeType, caption) {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
-  const jid = `${String(to).replace(/\\D/g, "")}@s.whatsapp.net`;
+  const jid = `${String(to).replace(/\D/g, "")}@s.whatsapp.net`;
   return sock.sendMessage(jid, {
     document: Buffer.from(bytes),
     mimetype: mimeType || "application/octet-stream",
