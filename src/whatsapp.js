@@ -196,7 +196,8 @@ export async function sendText(to, body) {
 
 export async function sendDocument(to, bytes, filename, mimeType, caption) {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
-  const jid = `${String(to).replace(/\D/g, "")}@s.whatsapp.net`;
+  const target = String(to);
+  const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
   return sock.sendMessage(jid, {
     document: Buffer.from(bytes),
     mimetype: mimeType || "application/octet-stream",
