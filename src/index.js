@@ -38,11 +38,34 @@ const googleRedirectUri = process.env.GOOGLE_REDIRECT_URI || "https://xhm6r5.bot
 const googleOAuthStates = new Map();
 let pendingGoogleRefreshToken = null;
 
+app.get("/google-drive/diagnostic", requireConnectSecret, (_req, res) => {
+  const rawToken = String(process.env.GOOGLE_REFRESH_TOKEN || "");
+  const token = rawToken.trim();
+  const clientId = String(process.env.GOOGLE_CLIENT_ID || "").trim();
+  const clientSecret = String(process.env.GOOGLE_CLIENT_SECRET || "").trim();
+  res.set("Cache-Control", "no-store");
+  res.json({
+    serviceAccountConfigured: Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON),
+    oauth: {
+      clientIdConfigured: Boolean(clientId),
+      clientIdSuffix: clientId ? clientId.slice(-24) : null,
+      clientSecretConfigured: Boolean(clientSecret),
+      refreshTokenConfigured: Boolean(token),
+      refreshTokenLength: token.length,
+      refreshTokenHasAssignmentPrefix: /^GOOGLE_REFRESH_TOKEN\\s*=/i.test(token),
+      refreshTokenHasOuterQuotes: (token.startsWith('"') && token.endsWith('"')) || (token.startsWith("'") && token.endsWith("'")),
+      refreshTokenHasWhitespace: /\\s/.test(token),
+      refreshTokenHasGoogleFormat: /^1\\/\\//.test(token)
+    }
+  });
+});
+
 app.get("/google-drive", (_req, res) => {
-  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Google Drive</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Google Drive</h2><p>Autoriza la cuenta de Google que utilizará NOVA BOT.</p><input id="secret" type="password" placeholder="Clave privada de conexión" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="start" style="padding:13px;width:100%">Conectar Google Drive</button><button id="token" style="padding:13px;width:100%;margin-top:8px">Mostrar token de actualización</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
+  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Google Drive</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Google Drive</h2><p>Autoriza la cuenta de Google que utilizará NOVA BOT.</p><input id="secret" type="password" placeholder="Clave privada de conexión" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="start" style="padding:13px;width:100%">Conectar Google Drive</button><button id="token" style="padding:13px;width:100%;margin-top:8px">Mostrar token de actualización</button><button id="diagnostic" style="padding:13px;width:100%;margin-top:8px">Revisar configuración (sin mostrar secretos)</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
 const $=id=>document.getElementById(id);const headers=()=>({"Authorization":"Bearer "+$("secret").value.trim(),"Content-Type":"application/json"});
 $("start").onclick=async()=>{try{const r=await fetch("/google-drive/start",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");location.href=d.url}catch(e){$("result").textContent=e.message}};
 $("token").onclick=async()=>{try{const r=await fetch("/google-drive/token",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");$("result").textContent="GOOGLE_REFRESH_TOKEN="+d.refreshToken+"\\nCópialo a las variables privadas de Botkeep y después elimina este texto de la pantalla."}catch(e){$("result").textContent=e.message}};
+$("diagnostic").onclick=async()=>{try{const r=await fetch("/google-drive/diagnostic",{headers:headers()});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");$("result").textContent=JSON.stringify(d,null,2)}catch(e){$("result").textContent=e.message}};
 </script></body></html>`);
 });
 
