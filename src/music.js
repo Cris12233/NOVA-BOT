@@ -83,6 +83,12 @@ async function getGoogleAccessToken() {
   return cachedGoogleAccessToken;
 }
 
+// Ejecuta exactamente la autenticación utilizada por búsqueda y envío, sin exponer el token.
+export async function testMusicGoogleConnection() {
+  await getGoogleAccessToken();
+  return true;
+}
+
 function isAudioFile(file) {
   const name = String(file.name || "").toLowerCase();
   const mime = String(file.mimeType || "").toLowerCase();
