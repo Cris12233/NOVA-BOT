@@ -188,7 +188,13 @@ async function handleMessage(chat, rawText, senderPhone) {
   const lower = text.toLowerCase();
   const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
-  if (isAdmin) { const reply = await handleAdminCommand(chat, senderPhone, text); if (reply) return reply; }
+  const isUserCommand = ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
+    lower.startsWith("buscar ") || lower.startsWith("enviar ");
+  const isAdminCommand = isAdmin && (/^(solicitudes|usuarios)$/.test(lower) ||
+    /^(aprobar|revocar|estado) +[+0-9 ()-]+$/.test(lower));
+  // Ignorar desde el inicio cualquier mensaje que no sea un comando reconocido.
+  if (!isUserCommand && !isAdminCommand) return;
+  if (isAdmin) { const reply = await handleAdminCommand(chat, senderPhone, text); if (reply) return; }
   if (["ayuda","help","menu","menú"].includes(lower)) return sendText(chat, helpText(isAdmin));
   if (lower === "acceso" && isAdmin) return sendText(chat, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
   if (lower === "acceso") return denyAndRegister(chat, senderPhone);
