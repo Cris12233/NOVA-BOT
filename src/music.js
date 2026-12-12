@@ -181,13 +181,20 @@ async function getDriveCatalog() {
   return catalogRefreshPromise;
 }
 
+function normalizeSearchText(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().trim();
+}
+
 async function searchDriveSongs(query) {
   const catalog = await getDriveCatalog();
-  const terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+  const terms = normalizeSearchText(query).split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  // Buscar sin distinguir mayúsculas ni acentos y mostrar más de los cinco
+  // resultados anteriores para no ocultar canciones del mismo artista.
   return catalog.filter(song => {
-    const haystack = [song.artist, song.title, song.album, song.driveFileName].join(" ").toLocaleLowerCase();
+    const haystack = normalizeSearchText([song.artist, song.title, song.album, song.driveFileName].join(" "));
     return terms.every(term => haystack.includes(term));
-  }).slice(0, 5);
+  }).slice(0, 25);
 }
 
 async function searchSupabaseSongs(query) {
