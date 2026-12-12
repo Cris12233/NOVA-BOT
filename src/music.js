@@ -163,17 +163,10 @@ async function listDriveFiles(token) {
 async function buildDriveCatalog() {
   const token = await getGoogleAccessToken();
   const files = await listDriveFiles(token);
-  const songs = new Array(files.length);
-  let next = 0;
-  async function worker() {
-    while (true) {
-      const index = next++;
-      if (index >= files.length) return;
-      songs[index] = await readDriveTags(files[index], token);
-    }
-  }
-  await Promise.all(Array.from({ length: 3 }, () => worker()));
-  return songs;
+  // No descargar cada audio para leer sus etiquetas al construir el catálogo.
+  // El catálogo se arma con los datos ligeros de Drive y el nombre del archivo,
+  // evitando cientos de descargas que bloquean "lista" y "buscar".
+  return files.map(file => fallbackSongFromFile(file));
 }
 
 async function getDriveCatalog() {
