@@ -45,6 +45,33 @@ function cleanGoogleEnv(name) {
   return value;
 }
 
+async function verifyGoogleRefreshToken(clientId, clientSecret, refreshToken) {
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: "refresh_token"
+    }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) {
+    const code = String(data.error || "unknown");
+    const message = code === "invalid_client"
+      ? "Google rechazó el ID o secreto del cliente OAuth configurado en Botkeep."
+      : code === "invalid_grant"
+        ? "Google emitió un token, pero no acepta renovarlo con las credenciales actuales. Esto indica que el cliente OAuth y el token no coinciden, o que Google revocó el permiso."
+        : "Google rechazó la validación OAuth: " + code;
+    const error = new Error(message);
+    error.code = code;
+    throw error;
+  }
+  return true;
+}
+
 app.get("/google-drive/diagnostic", requireConnectSecret, (_req, res) => {
   const rawToken = String(process.env.GOOGLE_REFRESH_TOKEN || "");
   const token = cleanGoogleEnv("GOOGLE_REFRESH_TOKEN");
@@ -152,8 +179,12 @@ app.get("/google-drive/callback", async (req, res) => {
     const tokens = await response.json();
     if (!response.ok) throw new Error(tokens.error_description || tokens.error || "Google no pudo completar la autorización.");
     if (!tokens.refresh_token) throw new Error("Google no devolvió refresh token. Reinicia la autorización y acepta todos los permisos.");
+    // Validar el refresh token recién emitido contra el mismo cliente usado en el callback.
+    // Así detectamos invalid_grant antes de que el usuario copie un token a las variables privadas.
+    await verifyGoogleRefreshToken(cleanGoogleEnv("GOOGLE_CLIENT_ID"), cleanGoogleEnv("GOOGLE_CLIENT_SECRET"), tokens.refresh_token);
     pendingGoogleRefreshToken = tokens.refresh_token;
-    res.type("html").send("<!doctype html><html lang='es'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px'><main style='max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px'><h2>¡Google Drive autorizado!</h2><p>Vuelve a la página de NOVA BOT y pulsa «Mostrar token de actualización». Después guárdalo como GOOGLE_REFRESH_TOKEN en las variables privadas de Botkeep.</p><a style='color:#76d9b4' href='/google-drive'>Volver a NOVA BOT</a></main></body></html>");
+    res.set("Cache-Control", "no-store");
+    res.type("html").send("<!doctype html><html lang='es'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px'><main style='max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px'><h2>✅ Google Drive autorizado y verificado</h2><p>Google aceptó el token recién emitido usando las mismas credenciales privadas de Botkeep. Ahora vuelve a NOVA BOT, pulsa «Mostrar token de actualización» y guarda ese valor como GOOGLE_REFRESH_TOKEN.</p><p>Si la prueba de conexión falla después, el valor guardado en Botkeep no será el mismo token validado aquí.</p><a style='color:#76d9b4' href='/google-drive'>Volver a NOVA BOT</a></main></body></html>");
   } catch (err) {
     res.status(400).send("No se pudo completar OAuth: " + String(err.message || err).replace(/[<>]/g, ""));
   }
