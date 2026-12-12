@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import {
   sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
 } from "./whatsapp.js";
-import { searchSongs, sendSongAsFile } from "./music.js";
+import { searchSongs, getSongCatalogPage, sendSongAsFile } from "./music.js";
 import {
   normalizePhone,
   hasWhatsAppAccess,
@@ -189,7 +189,7 @@ async function handleMessage(chat, rawText, senderPhone) {
   const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
   const isUserCommand = ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
-    lower.startsWith("buscar ") || lower.startsWith("enviar ");
+    /^(lista|lista +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
   const isAdminCommand = isAdmin && (/^(solicitudes|usuarios)$/.test(lower) ||
     /^(aprobar|revocar|estado) +[+0-9 ()-]+$/.test(lower));
   // Ignorar desde el inicio cualquier mensaje que no sea un comando reconocido.
@@ -198,6 +198,19 @@ async function handleMessage(chat, rawText, senderPhone) {
   if (["ayuda","help","menu","menú"].includes(lower)) return sendText(chat, helpText(isAdmin));
   if (lower === "acceso" && isAdmin) return sendText(chat, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
   if (lower === "acceso") return denyAndRegister(chat, senderPhone);
+  const listCommand = lower.match(/^lista(?: +([0-9]+))?$/);
+  if (listCommand) {
+    if (!isAdmin && !(await hasWhatsAppAccess(senderPhone))) return denyAndRegister(chat, senderPhone);
+    const page = await getSongCatalogPage(Number(listCommand[1] || 1));
+    if (!page.total) return sendText(chat, "📭 Todavía no hay canciones en el catálogo de NOVA MUSIC.");
+    lastSearch.set(searchKey, page.songs);
+    const rows = page.songs.map((song, i) =>
+      `${i + 1}. *${song.title || "Sin título"}* — ${song.artist || "Artista desconocido"}${song.album ? " · " + song.album : ""}`
+    );
+    return sendText(chat, `🎶 *CATÁLOGO NOVA MUSIC*\nPágina ${page.page} de ${page.totalPages} · ${page.total} canciones\n\n` +
+      rows.join("\n") +
+      `\n\nPara recibir una canción escribe *enviar 1*, *enviar 2*, etc.\nPara ver otra página: *lista ${Math.min(page.page + 1, page.totalPages)}*.`);
+  }
   const requestsMusic = lower.startsWith("buscar ") || lower.startsWith("enviar ");
   if (requestsMusic && !isAdmin && !(await hasWhatsAppAccess(senderPhone))) return denyAndRegister(chat, senderPhone);
   if (lower.startsWith("buscar ")) {
