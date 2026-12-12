@@ -246,30 +246,62 @@ function audioMimeType(song) {
 }
 
 export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
-  let response;
-  let filename;
-  let mimeType;
-  if (song.driveFileId) {
-    const token = await getGoogleAccessToken();
-    response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media", {
-      headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(90000)
+  const startedAt = Date.now();
+  let stage = "autenticacion_google";
+  let filename = song.driveFileName || `${safeFilename(song.artist)} - ${safeFilename(song.title)}.mp3`;
+  try {
+    let response;
+    let mimeType;
+    if (song.driveFileId) {
+      console.log("[NOVA MUSIC] Iniciando renovación de acceso a Google Drive.");
+      const token = await getGoogleAccessToken();
+      stage = "descarga_google_drive";
+      console.log("[NOVA MUSIC] Acceso válido; iniciando descarga desde Google Drive:", filename);
+      response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media", {
+        headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(90000)
+      });
+      mimeType = audioMimeType(song);
+    } else {
+      const audioUrl = song.audio_url;
+      if (!audioUrl || !/^https:\/\//i.test(audioUrl)) throw new Error("Esta canción no tiene un enlace HTTPS directo disponible.");
+      stage = "descarga_audio";
+      console.log("[NOVA MUSIC] Iniciando descarga desde el almacenamiento de audio:", filename);
+      response = await fetch(audioUrl, { redirect: "follow", signal: AbortSignal.timeout(60000) });
+      mimeType = "audio/mpeg";
+    }
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`No se pudo descargar el audio (HTTP ${response.status}). ${detail.slice(0, 140)}`);
+    }
+    const declaredLength = Number(response.headers.get("content-length") || song.size || 0);
+    if (declaredLength > MAX_AUDIO_BYTES) throw new Error("El archivo supera el límite configurado para NOVA BOT.");
+    stage = "lectura_del_archivo";
+    console.log("[NOVA MUSIC] Descarga iniciada correctamente; leyendo el archivo.", {
+      declaredBytes: declaredLength || null
     });
-    filename = song.driveFileName || (safeFilename(song.title) + ".mp3");
-    mimeType = audioMimeType(song);
-  } else {
-    const audioUrl = song.audio_url;
-    if (!audioUrl || !/^https:\/\//i.test(audioUrl)) throw new Error("Esta canción no tiene un enlace HTTPS directo disponible.");
-    response = await fetch(audioUrl, { redirect: "follow", signal: AbortSignal.timeout(60000) });
-    filename = `${safeFilename(song.artist)} - ${safeFilename(song.title)}.mp3`;
-    mimeType = "audio/mpeg";
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length > MAX_AUDIO_BYTES) throw new Error("El archivo supera el límite configurado para NOVA BOT.");
+    stage = "envio_whatsapp";
+    console.log("[NOVA MUSIC] Archivo descargado; enviando por WhatsApp.", {
+      bytes: bytes.length, elapsedMs: Date.now() - startedAt
+    });
+    await sendWhatsAppDocument(recipient, bytes, filename, mimeType, song.title || "Canción de NOVA MUSIC");
+    console.log("[NOVA MUSIC] Envío completado.", {
+      bytes: bytes.length, elapsedMs: Date.now() - startedAt
+    });
+  } catch (error) {
+    const detail = {
+      stage,
+      filename,
+      elapsedMs: Date.now() - startedAt,
+      errorName: error?.name || "Error",
+      errorMessage: String(error?.message || error).slice(0, 240),
+      errorCode: error?.code || null
+    };
+    console.error("[NOVA MUSIC] Falló el envío de la canción:", detail);
+    const wrapped = new Error(`Fallo en etapa ${stage}: ${detail.errorMessage}`);
+    wrapped.cause = error;
+    wrapped.stage = stage;
+    throw wrapped;
   }
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`No se pudo descargar el audio (HTTP ${response.status}). ${detail.slice(0, 140)}`);
-  }
-  const declaredLength = Number(response.headers.get("content-length") || song.size || 0);
-  if (declaredLength > MAX_AUDIO_BYTES) throw new Error("El archivo supera el límite configurado para NOVA BOT.");
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length > MAX_AUDIO_BYTES) throw new Error("El archivo supera el límite configurado para NOVA BOT.");
-  await sendWhatsAppDocument(recipient, bytes, filename, mimeType, song.title || "Canción de NOVA MUSIC");
 }
