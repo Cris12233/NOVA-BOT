@@ -277,7 +277,7 @@ function helpText(isAdmin) {
     "• *enviar 1* — recibir la canción como archivo",
     "• *acceso* — solicitar autorización para recibir música"
   ];
-  if (isAdmin) lines.push("", "👑 *ADMINISTRACIÓN*", "• solicitudes", "• aprobar 521XXXXXXXXXX", "• revocar 521XXXXXXXXXX", "• usuarios", "• estado 521XXXXXXXXXX", "• botkeep — estado de recursos");
+  if (isAdmin) lines.push("", "👑 *ADMINISTRACIÓN*", "• solicitudes", "• aprobar 521XXXXXXXXXX", "• revocar 521XXXXXXXXXX", "• usuarios", "• estado 521XXXXXXXXXX", "• botkeep — estado de recursos", "• botkeep detalles — memoria y actividad del proceso");
   return lines.join("\n");
 }
 
@@ -331,9 +331,38 @@ async function getBotkeepWorkloadsSummary() {
     (list.length > 8 ? "\n… y " + (list.length - 8) + " recursos más." : "") +
     "\n\n✅ Consulta de solo lectura completada.";
 }
+function formatBytes(value) {
+  return (value / 1024 / 1024).toFixed(1) + " MB";
+}
+function getBotkeepRuntimeDetails() {
+  const memory = process.memoryUsage();
+  const usage = process.resourceUsage();
+  const uptimeSeconds = Math.floor(process.uptime());
+  const hours = Math.floor(uptimeSeconds / 3600);
+  const minutes = Math.floor((uptimeSeconds % 3600) / 60);
+  const seconds = uptimeSeconds % 60;
+  return [
+    "📊 *NOVA BOT · DETALLES DEL PROCESO*",
+    "",
+    "*Memoria del proceso Node.js*",
+    "• RAM (RSS): " + formatBytes(memory.rss),
+    "• Heap usado: " + formatBytes(memory.heapUsed),
+    "• Heap reservado: " + formatBytes(memory.heapTotal),
+    "• Memoria externa: " + formatBytes(memory.external),
+    "",
+    "*Actividad desde el último reinicio*",
+    "• Tiempo activo: " + hours + " h " + minutes + " min " + seconds + " s",
+    "• CPU usuario acumulada: " + (usage.userCPUTime / 1000000).toFixed(1) + " s",
+    "• CPU sistema acumulada: " + (usage.systemCPUTime / 1000000).toFixed(1) + " s",
+    "• Pico RAM del proceso: " + formatBytes(usage.maxRSS * 1024),
+    "",
+    "ℹ️ Son métricas del proceso NOVA BOT, no el consumo total ni los límites del servidor Botkeep. La API consultada no ha confirmado un endpoint de telemetría."
+  ].join("\\n");
+}
 async function handleAdminCommand(chat, senderPhone, text) {
   const lower = text.toLowerCase();
   if (lower === "botkeep") return sendText(chat, await getBotkeepWorkloadsSummary());
+  if (lower === "botkeep detalles") return sendText(chat, getBotkeepRuntimeDetails());
   if (lower === "solicitudes") {
     const rows = await listPendingAccess();
     return sendText(chat, rows.length ? "📥 *SOLICITUDES PENDIENTES*\n\n" + rows.map((r,i)=>`${i+1}. +${r.phone}`).join("\n") + "\n\nPara autorizar: *aprobar número*" : "📭 No hay solicitudes pendientes.");
@@ -354,7 +383,7 @@ async function handleMessage(chat, rawText, senderPhone) {
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
   const isUserCommand = ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
     /^(lista|lista +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
-  const isAdminCommand = isAdmin && (/^(solicitudes|usuarios|botkeep)$/.test(lower) ||
+  const isAdminCommand = isAdmin && (/^(solicitudes|usuarios|botkeep|botkeep detalles)$/.test(lower) ||
     /^(aprobar|revocar|estado) +[+0-9 ()-]+$/.test(lower));
   // Ignorar desde el inicio cualquier mensaje que no sea un comando reconocido.
   if (!isUserCommand && !isAdminCommand) return;
