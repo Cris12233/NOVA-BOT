@@ -258,7 +258,7 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
       stage = "descarga_google_drive";
       console.log("[NOVA MUSIC] Acceso válido; iniciando descarga desde Google Drive:", filename);
       response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media", {
-        headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(90000)
+        headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(300000)
       });
       mimeType = audioMimeType(song);
     } else {
@@ -279,8 +279,34 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
     console.log("[NOVA MUSIC] Descarga iniciada correctamente; leyendo el archivo.", {
       declaredBytes: declaredLength || null
     });
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.length > MAX_AUDIO_BYTES) throw new Error("El archivo supera el límite configurado para NOVA BOT.");
+    // Leer el cuerpo progresivamente evita dejar la lectura completa esperando un único arrayBuffer.
+    // El límite se comprueba durante la recepción para no consumir memoria sin control.
+    if (!response.body) throw new Error("Google Drive no devolvió el contenido del archivo.");
+    const reader = response.body.getReader();
+    const audioChunks = [];
+    let receivedBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || !value.byteLength) continue;
+        receivedBytes += value.byteLength;
+        if (receivedBytes > MAX_AUDIO_BYTES) {
+          await reader.cancel("Archivo superior al límite configurado").catch(() => {});
+          throw new Error("El archivo supera el límite configurado para NOVA BOT.");
+        }
+        audioChunks.push(Buffer.from(value));
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    if (!receivedBytes) throw new Error("Google Drive devolvió un archivo vacío.");
+    if (declaredLength && receivedBytes !== declaredLength) {
+      console.warn("[NOVA MUSIC] El tamaño recibido difiere del anunciado por Google Drive.", {
+        declaredBytes: declaredLength, receivedBytes
+      });
+    }
+    const bytes = Buffer.concat(audioChunks, receivedBytes);
     stage = "envio_whatsapp";
     console.log("[NOVA MUSIC] Archivo descargado; enviando por WhatsApp.", {
       bytes: bytes.length, elapsedMs: Date.now() - startedAt
