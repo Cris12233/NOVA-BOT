@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import readline from "node:readline";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import {
   sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
 } from "./whatsapp.js";
@@ -32,6 +33,71 @@ function requireConnectSecret(req, res, next) {
   }
   next();
 }
+
+const googleRedirectUri = process.env.GOOGLE_REDIRECT_URI || "https://xhm6r5.bot-keep.xyz/google-drive/callback";
+const googleOAuthStates = new Map();
+let pendingGoogleRefreshToken = null;
+
+app.get("/google-drive", (_req, res) => {
+  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Google Drive</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Google Drive</h2><p>Autoriza la cuenta de Google que utilizará NOVA BOT.</p><input id="secret" type="password" placeholder="Clave privada de conexión" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="start" style="padding:13px;width:100%">Conectar Google Drive</button><button id="token" style="padding:13px;width:100%;margin-top:8px">Mostrar token de actualización</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
+const $=id=>document.getElementById(id);const headers=()=>({"Authorization":"Bearer "+$("secret").value.trim(),"Content-Type":"application/json"});
+$("start").onclick=async()=>{try{const r=await fetch("/google-drive/start",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");location.href=d.url}catch(e){$("result").textContent=e.message}};
+$("token").onclick=async()=>{try{const r=await fetch("/google-drive/token",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");$("result").textContent="GOOGLE_REFRESH_TOKEN="+d.refreshToken+"\\nCópialo a las variables privadas de Botkeep y después elimina este texto de la pantalla."}catch(e){$("result").textContent=e.message}};
+</script></body></html>`);
+});
+
+app.post("/google-drive/start", requireConnectSecret, (_req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) return res.status(503).json({ error: "Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en Botkeep." });
+  const state = randomBytes(32).toString("hex");
+  googleOAuthStates.set(state, Date.now() + 10 * 60 * 1000);
+  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  url.search = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: googleRedirectUri,
+    response_type: "code",
+    scope: "https://www.googleapis.com/auth/drive.file",
+    access_type: "offline",
+    prompt: "consent",
+    state
+  }).toString();
+  res.json({ url: url.toString() });
+});
+
+app.get("/google-drive/callback", async (req, res) => {
+  const { code, state, error } = req.query;
+  if (error) return res.status(400).send("Google canceló o rechazó la autorización. Puedes cerrar esta página.");
+  const expires = googleOAuthStates.get(String(state || ""));
+  if (!expires || expires < Date.now()) return res.status(400).send("La autorización expiró o no es válida. Vuelve a iniciar desde /google-drive.");
+  googleOAuthStates.delete(String(state));
+  try {
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code: String(code || ""),
+        client_id: process.env.GOOGLE_CLIENT_ID || "",
+        client_secret: process.env.GOOGLE_CLIENT_SECRET || "",
+        redirect_uri: googleRedirectUri,
+        grant_type: "authorization_code"
+      })
+    });
+    const tokens = await response.json();
+    if (!response.ok) throw new Error(tokens.error_description || tokens.error || "Google no pudo completar la autorización.");
+    if (!tokens.refresh_token) throw new Error("Google no devolvió refresh token. Reinicia la autorización y acepta todos los permisos.");
+    pendingGoogleRefreshToken = tokens.refresh_token;
+    res.type("html").send("<!doctype html><html lang='es'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px'><main style='max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px'><h2>¡Google Drive autorizado!</h2><p>Vuelve a la página de NOVA BOT y pulsa «Mostrar token de actualización». Después guárdalo como GOOGLE_REFRESH_TOKEN en las variables privadas de Botkeep.</p><a style='color:#76d9b4' href='/google-drive'>Volver a NOVA BOT</a></main></body></html>");
+  } catch (err) {
+    res.status(400).send("No se pudo completar OAuth: " + String(err.message || err).replace(/[<>]/g, ""));
+  }
+});
+
+app.post("/google-drive/token", requireConnectSecret, (_req, res) => {
+  if (!pendingGoogleRefreshToken) return res.status(404).json({ error: "Todavía no hay un token pendiente. Primero conecta Google Drive." });
+  const refreshToken = pendingGoogleRefreshToken;
+  pendingGoogleRefreshToken = null;
+  res.json({ refreshToken });
+});
 
 app.get("/connect", (_req, res) => {
   res.type("html").send(connectPage);
