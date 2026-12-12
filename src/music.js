@@ -26,8 +26,11 @@ async function getGoogleAccessToken() {
     body: new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET, refresh_token: GOOGLE_REFRESH_TOKEN, grant_type: "refresh_token" }),
     signal: AbortSignal.timeout(15000)
   });
-  const data = await response.json();
-  if (!response.ok || !data.access_token) throw new Error("Google Drive no pudo renovar el acceso: " + (data.error_description || data.error || response.status));
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) {
+    const detail = [data.error, data.error_description, data.error_uri, `HTTP ${response.status}`].filter(Boolean).join(" | ");
+    throw new Error("Google Drive no pudo renovar el acceso: " + (detail || "respuesta no válida de Google"));
+  }
   cachedGoogleAccessToken = data.access_token;
   googleTokenExpiresAt = Date.now() + Number(data.expires_in || 3600) * 1000;
   return cachedGoogleAccessToken;
