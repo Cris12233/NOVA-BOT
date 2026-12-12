@@ -189,7 +189,7 @@ async function handleMessage(chat, rawText, senderPhone) {
   const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
   if (isAdmin) { const reply = await handleAdminCommand(chat, senderPhone, text); if (reply) return reply; }
-  if (["hola","buenas","hey","holi","menu","menú","ayuda","help"].includes(lower)) return sendText(chat, helpText(isAdmin));
+  if (["ayuda","help","menu","menú"].includes(lower)) return sendText(chat, helpText(isAdmin));
   if (lower === "acceso" && isAdmin) return sendText(chat, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
   if (lower === "acceso") return denyAndRegister(chat, senderPhone);
   const requestsMusic = lower.startsWith("buscar ") || lower.startsWith("enviar ");
@@ -210,7 +210,8 @@ async function handleMessage(chat, rawText, senderPhone) {
     await sendSongAsFile(songs[index], chat, sendDocument);
     return;
   }
-  return sendText(chat, "🎵 Puedo buscar canciones y enviarlas como archivo por WhatsApp. Escribe *ayuda* para ver los comandos.");
+  // Ignorar mensajes que no sean comandos reconocidos.
+  return;
 }
 
 setMessageHandler(handleMessage);
