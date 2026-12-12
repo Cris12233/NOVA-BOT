@@ -41,12 +41,12 @@ async function getGoogleAccessToken() {
 function isAudioFile(file) {
   const name = String(file.name || "").toLowerCase();
   const mime = String(file.mimeType || "").toLowerCase();
-  return mime.startsWith("audio/") || /\\.(mp3|m4a|mp4|wav|aac|ogg|flac|opus)$/i.test(name);
+  return mime.startsWith("audio/") || /\.(mp3|m4a|mp4|wav|aac|ogg|flac|opus)$/i.test(name);
 }
 
 function songFromDriveFile(file) {
   const originalName = String(file.name || "Cancion");
-  const extension = originalName.match(/\\.[^.]+$/)?.[0] || "";
+  const extension = originalName.match(/\.[^.]+$/)?.[0] || "";
   const base = extension ? originalName.slice(0, -extension.length) : originalName;
   const parts = base.split(" - ");
   const hasArtist = parts.length >= 2;
@@ -87,7 +87,7 @@ async function searchDriveSongs(query) {
     if (!pageToken) break;
   }
 
-  const terms = query.toLocaleLowerCase().trim().split(/\\s+/).filter(Boolean);
+  const terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
   return files
     .filter(isAudioFile)
     .map(songFromDriveFile)
@@ -138,7 +138,7 @@ export async function searchSongs(query) {
 
 function safeFilename(value) {
   return (value || "NOVA-MUSIC")
-    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-zA-Z0-9._ -]/g, "")
     .trim().slice(0, 90) || "NOVA-MUSIC";
 }
@@ -164,7 +164,7 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
     mimeType = audioMimeType(song);
   } else {
     const audioUrl = song.audio_url;
-    if (!audioUrl || !/^https:\\/\\//i.test(audioUrl)) {
+    if (!audioUrl || !/^https:\/\//i.test(audioUrl)) {
       throw new Error("Esta canción no tiene un enlace HTTPS directo disponible.");
     }
     response = await fetch(audioUrl, {
