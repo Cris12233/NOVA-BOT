@@ -127,7 +127,7 @@ async function handleMessage(chat, rawText, senderPhone) {
   if (lower === "acceso" && isAdmin) return sendText(chat, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
   if (lower === "acceso") return denyAndRegister(chat, senderPhone);
   const requestsMusic = lower.startsWith("buscar ") || lower.startsWith("enviar ");
-  if (requestsMusic && !isAdmin && !(await hasWhatsAppAccess(senderPhone))) return denyAndRegister(from);
+  if (requestsMusic && !isAdmin && !(await hasWhatsAppAccess(senderPhone))) return denyAndRegister(chat, senderPhone);
   if (lower.startsWith("buscar ")) {
     const query = text.slice(7).trim();
     if (!query) return sendText(chat, "Escribe qué canción o artista buscas. Ejemplo: *buscar Shakira*");
