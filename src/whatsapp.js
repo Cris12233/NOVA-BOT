@@ -204,7 +204,7 @@ export async function sendDocument(to, bytes, filename, mimeType, caption) {
   const target = String(to);
   const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
   return sock.sendMessage(jid, {
-    document: Buffer.from(bytes),
+    document: Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes),
     mimetype: mimeType || "application/octet-stream",
     fileName: filename,
     caption: String(caption || "").slice(0, 900)
