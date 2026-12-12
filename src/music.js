@@ -254,12 +254,16 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
     let mimeType;
     if (song.driveFileId) {
       console.log("[NOVA MUSIC] Iniciando renovación de acceso a Google Drive.");
+      const authStartedAt = Date.now();
       const token = await getGoogleAccessToken();
+      console.log("[NOVA MUSIC] Autenticación de Google completada.", { elapsedMs: Date.now() - authStartedAt });
       stage = "descarga_google_drive";
       console.log("[NOVA MUSIC] Acceso válido; iniciando descarga desde Google Drive:", filename);
+      const downloadStartedAt = Date.now();
       response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media", {
         headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(300000)
       });
+      console.log("[NOVA MUSIC] Google Drive respondió a la solicitud de descarga.", { httpStatus: response.status, elapsedMs: Date.now() - downloadStartedAt, declaredBytes: Number(response.headers.get("content-length") || song.size || 0) || null });
       mimeType = audioMimeType(song);
     } else {
       const audioUrl = song.audio_url;
@@ -311,7 +315,9 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
     console.log("[NOVA MUSIC] Archivo descargado; enviando por WhatsApp.", {
       bytes: bytes.length, elapsedMs: Date.now() - startedAt
     });
+    const whatsappStartedAt = Date.now();
     await sendWhatsAppDocument(recipient, bytes, filename, mimeType, song.title || "Canción de NOVA MUSIC");
+    console.log("[NOVA MUSIC] WhatsApp terminó de enviar el documento.", { whatsappElapsedMs: Date.now() - whatsappStartedAt });
     console.log("[NOVA MUSIC] Envío completado.", {
       bytes: bytes.length, elapsedMs: Date.now() - startedAt
     });
