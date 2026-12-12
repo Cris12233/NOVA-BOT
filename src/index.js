@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import {
   sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
 } from "./whatsapp.js";
-import { searchSongs, getSongCatalogPage, sendSongAsFile } from "./music.js";
+import { searchSongs, getSongCatalogPage, sendSongAsFile, testMusicGoogleConnection } from "./music.js";
 import {
   normalizePhone,
   hasWhatsAppAccess,
@@ -129,13 +129,35 @@ app.post("/google-drive/test", requireConnectSecret, async (_req, res) => {
   }
 });
 
+app.post("/google-drive/music-test", requireConnectSecret, async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    await testMusicGoogleConnection();
+    return res.json({
+      ok: true,
+      code: "music_module_token_valid",
+      message: "El módulo musical de NOVA BOT pudo renovar el acceso a Google Drive correctamente."
+    });
+  } catch (error) {
+    const detail = String(error?.message || error);
+    const code = /invalid_grant/i.test(detail) ? "invalid_grant"
+      : /invalid_client/i.test(detail) ? "invalid_client"
+      : /timeout|aborted/i.test(detail) ? "timeout" : "music_auth_error";
+    return res.status(502).json({
+      ok: false,
+      code,
+      message: "Falló la autenticación usada por el módulo musical: " + detail.slice(0, 220)
+    });
+  }
+});
+
 app.get("/google-drive", (_req, res) => {
-  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Google Drive</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Google Drive</h2><p>Autoriza la cuenta de Google que utilizará NOVA BOT.</p><input id="secret" type="password" placeholder="Clave privada de conexión" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="start" style="padding:13px;width:100%">Conectar Google Drive</button><button id="token" style="padding:13px;width:100%;margin-top:8px">Mostrar token de actualización</button><button id="diagnostic" style="padding:13px;width:100%;margin-top:8px">Revisar configuración (sin mostrar secretos)</button><button id="test" style="padding:13px;width:100%;margin-top:8px">Probar conexión real con Google</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
+  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Google Drive</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Google Drive</h2><p>Autoriza la cuenta de Google que utilizará NOVA BOT.</p><input id="secret" type="password" placeholder="Clave privada de conexión" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="start" style="padding:13px;width:100%">Conectar Google Drive</button><button id="token" style="padding:13px;width:100%;margin-top:8px">Mostrar token de actualización</button><button id="diagnostic" style="padding:13px;width:100%;margin-top:8px">Revisar configuración (sin mostrar secretos)</button><button id="test" style="padding:13px;width:100%;margin-top:8px">Probar conexión real con Google</button><button id="musicTest" style="padding:13px;width:100%;margin-top:8px">Probar autenticación del módulo musical</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
 const $=id=>document.getElementById(id);const headers=()=>({"Authorization":"Bearer "+$("secret").value.trim(),"Content-Type":"application/json"});
 $("start").onclick=async()=>{try{const r=await fetch("/google-drive/start",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");location.href=d.url}catch(e){$("result").textContent=e.message}};
 $("token").onclick=async()=>{try{const r=await fetch("/google-drive/token",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");$("result").textContent="GOOGLE_REFRESH_TOKEN="+d.refreshToken+"\\nCópialo a las variables privadas de Botkeep y después elimina este texto de la pantalla."}catch(e){$("result").textContent=e.message}};
 $("diagnostic").onclick=async()=>{try{const r=await fetch("/google-drive/diagnostic",{headers:headers()});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");$("result").textContent=JSON.stringify(d,null,2)}catch(e){$("result").textContent=e.message}};
-$("test").onclick=async()=>{try{$("result").textContent="Probando conexión con Google…";const r=await fetch("/google-drive/test",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();$("result").textContent=(d.ok?"✅ ":"❌ ")+d.message}catch(e){$("result").textContent="❌ "+e.message}};
+$("test").onclick=async()=>{try{$("result").textContent="Probando conexión con Google…";const r=await fetch("/google-drive/test",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();$("result").textContent=(d.ok?"✅ ":"❌ ")+d.message}catch(e){$("result").textContent="❌ "+e.message}};\n$("musicTest").onclick=async()=>{try{$("result").textContent="Probando la autenticación exacta del módulo musical…";const r=await fetch("/google-drive/music-test",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();$("result").textContent=(d.ok?"✅ ":"❌ ")+d.message+"\\nCódigo: "+(d.code||r.status)}catch(e){$("result").textContent="❌ "+e.message}};
 </script></body></html>`);
 });
 
