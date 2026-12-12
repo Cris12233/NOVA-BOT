@@ -158,6 +158,20 @@ async function searchSupabaseSongs(query) {
   return (await response.json()).filter(song => song.audio_url);
 }
 
+
+export async function getSongCatalogPage(page = 1, pageSize = 15) {
+  const catalog = GOOGLE_FOLDER_ID ? await getDriveCatalog() : await searchSupabaseSongs("");
+  const safePage = Math.max(1, Math.floor(Number(page) || 1));
+  const start = (safePage - 1) * pageSize;
+  return {
+    songs: catalog.slice(start, start + pageSize),
+    page: safePage,
+    pageSize,
+    total: catalog.length,
+    totalPages: Math.max(1, Math.ceil(catalog.length / pageSize))
+  };
+}
+
 export async function searchSongs(query) {
   const clean = String(query || "").trim().slice(0, 100);
   if (!clean) return [];
