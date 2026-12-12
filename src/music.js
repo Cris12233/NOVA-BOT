@@ -76,8 +76,8 @@ async function readDriveTags(file, token) {
       artist: artist || fallback.artist,
       album,
       hasMetadata: Boolean(title || artist || album),
-      coverMimeType: picture?.format || null,
-      coverBytes: picture?.data || null
+      hasCover: Boolean(picture),
+      coverMimeType: picture?.format || null
     };
   } catch {
     return fallback;
