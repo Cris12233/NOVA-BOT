@@ -277,7 +277,7 @@ function helpText(isAdmin) {
     "• *enviar 1* — recibir la canción como archivo",
     "• *acceso* — solicitar autorización para recibir música"
   ];
-  if (isAdmin) lines.push("", "👑 *ADMINISTRACIÓN*", "• solicitudes", "• aprobar 521XXXXXXXXXX", "• revocar 521XXXXXXXXXX", "• usuarios", "• estado 521XXXXXXXXXX");
+  if (isAdmin) lines.push("", "👑 *ADMINISTRACIÓN*", "• solicitudes", "• aprobar 521XXXXXXXXXX", "• revocar 521XXXXXXXXXX", "• usuarios", "• estado 521XXXXXXXXXX", "• botkeep — estado de recursos");
   return lines.join("\n");
 }
 
@@ -288,8 +288,52 @@ async function denyAndRegister(chat, senderPhone) {
   const contact = adminNumber ? `📲 Contacta al administrador: +${adminNumber}\n\n` : "";
   return sendText(chat, "🔒 *ACCESO NO AUTORIZADO*\n\nPara recibir canciones mediante NOVA BOT necesitas autorización. Tu solicitud quedó registrada y está pendiente de revisión.\n\n" + contact + "Cuando el administrador apruebe tu número podrás pedir canciones por WhatsApp. 🎵\n\n*NOVA MUSIC · NOVA BOT*");
 }
+async function getBotkeepWorkloadsSummary() {
+  const apiKey = String(process.env.BOTKEEP_API_KEY || "").trim();
+  if (!apiKey) return "⚠️ Falta BOTKEEP_API_KEY en las variables privadas de Botkeep.";
+  let response;
+  try {
+    response = await fetch("https://api.botkeep.cloud/api/v1/developer/workloads", {
+      headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+      signal: AbortSignal.timeout(12000)
+    });
+  } catch (error) {
+    return "❌ No se pudo conectar con la API de Botkeep: " + String(error.message || error).slice(0, 140);
+  }
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      return "❌ Botkeep rechazó la clave o sus permisos. Revisa que BOTKEEP_API_KEY esté guardada y tenga permiso de lectura de recursos.";
+    }
+    return "❌ La API de Botkeep respondió HTTP " + response.status + ".";
+  }
+  let payload;
+  try { payload = await response.json(); }
+  catch { return "❌ Botkeep respondió con un formato que no es JSON válido."; }
+  const list = Array.isArray(payload) ? payload
+    : Array.isArray(payload?.workloads) ? payload.workloads
+    : Array.isArray(payload?.data) ? payload.data
+    : Array.isArray(payload?.items) ? payload.items
+    : Array.isArray(payload?.data?.workloads) ? payload.data.workloads
+    : null;
+  if (!list) {
+    const keys = payload && typeof payload === "object" ? Object.keys(payload).slice(0, 12) : [];
+    return "✅ API de Botkeep conectada. La respuesta no incluye una lista reconocible de recursos. Campos recibidos: " + (keys.join(", ") || "sin campos");
+  }
+  if (!list.length) return "✅ API de Botkeep conectada. No aparecen recursos en la cuenta.";
+  const rows = list.slice(0, 8).map((item, index) => {
+    const safe = (value) => typeof value === "string" || typeof value === "number" ? String(value).slice(0, 70) : "";
+    const name = safe(item?.name || item?.identifier || item?.id) || "Recurso " + (index + 1);
+    const status = safe(item?.status || item?.state) || "estado no indicado";
+    const type = safe(item?.type || item?.runtime);
+    return (index + 1) + ". " + name + " — " + status + (type ? " · " + type : "");
+  });
+  return "🖥️ *BOTKEEP · RECURSOS*\n\n" + rows.join("\n") +
+    (list.length > 8 ? "\n… y " + (list.length - 8) + " recursos más." : "") +
+    "\n\n✅ Consulta de solo lectura completada.";
+}
 async function handleAdminCommand(chat, senderPhone, text) {
   const lower = text.toLowerCase();
+  if (lower === "botkeep") return sendText(chat, await getBotkeepWorkloadsSummary());
   if (lower === "solicitudes") {
     const rows = await listPendingAccess();
     return sendText(chat, rows.length ? "📥 *SOLICITUDES PENDIENTES*\n\n" + rows.map((r,i)=>`${i+1}. +${r.phone}`).join("\n") + "\n\nPara autorizar: *aprobar número*" : "📭 No hay solicitudes pendientes.");
@@ -310,7 +354,7 @@ async function handleMessage(chat, rawText, senderPhone) {
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
   const isUserCommand = ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
     /^(lista|lista +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
-  const isAdminCommand = isAdmin && (/^(solicitudes|usuarios)$/.test(lower) ||
+  const isAdminCommand = isAdmin && (/^(solicitudes|usuarios|botkeep)$/.test(lower) ||
     /^(aprobar|revocar|estado) +[+0-9 ()-]+$/.test(lower));
   // Ignorar desde el inicio cualquier mensaje que no sea un comando reconocido.
   if (!isUserCommand && !isAdminCommand) return;
