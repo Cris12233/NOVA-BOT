@@ -260,10 +260,12 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
       stage = "descarga_google_drive";
       console.log("[NOVA MUSIC] Acceso válido; iniciando descarga desde Google Drive:", filename);
       const downloadStartedAt = Date.now();
-      response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media", {
-        headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(300000)
+      const driveMediaUrl = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media";
+      response = await fetch(driveMediaUrl, {
+        headers: { Authorization: "Bearer " + token, Range: "bytes=0-2097151" },
+        signal: AbortSignal.timeout(90000)
       });
-      console.log("[NOVA MUSIC] Google Drive respondió a la solicitud de descarga.", { httpStatus: response.status, elapsedMs: Date.now() - downloadStartedAt, declaredBytes: Number(response.headers.get("content-length") || song.size || 0) || null });
+      console.log("[NOVA MUSIC] Google Drive respondió a la solicitud inicial.", { httpStatus: response.status, elapsedMs: Date.now() - downloadStartedAt, contentRange: response.headers.get("content-range"), declaredBytes: Number(response.headers.get("content-length") || song.size || 0) || null });
       mimeType = audioMimeType(song);
     } else {
       const audioUrl = song.audio_url;
@@ -283,26 +285,76 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
     console.log("[NOVA MUSIC] Descarga iniciada correctamente; leyendo el archivo.", {
       declaredBytes: declaredLength || null
     });
-    // Leer el cuerpo progresivamente evita dejar la lectura completa esperando un único arrayBuffer.
-    // El límite se comprueba durante la recepción para no consumir memoria sin control.
+    // Google Drive admite solicitudes HTTP Range. Si las acepta, descargamos bloques
+    // en paralelo con concurrencia limitada; si no, usamos la respuesta completa normal.
     if (!response.body) throw new Error("Google Drive no devolvió el contenido del archivo.");
-    const reader = response.body.getReader();
     const audioChunks = [];
     let receivedBytes = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (!value || !value.byteLength) continue;
-        receivedBytes += value.byteLength;
-        if (receivedBytes > MAX_AUDIO_BYTES) {
-          await reader.cancel("Archivo superior al límite configurado").catch(() => {});
-          throw new Error("El archivo supera el límite configurado para NOVA BOT.");
-        }
-        audioChunks.push(Buffer.from(value));
+    const rangeHeader = response.headers.get("content-range") || "";
+    const rangeMatch = rangeHeader.match(/^bytes\\s+(\\d+)-(\\d+)\\/(\\d+)$/i);
+    if (response.status === 206 && rangeMatch && Number(rangeMatch[1]) === 0) {
+      const totalBytes = Number(rangeMatch[3]);
+      if (!Number.isSafeInteger(totalBytes) || totalBytes <= 0 || totalBytes > MAX_AUDIO_BYTES) {
+        await response.body.cancel().catch(() => {});
+        throw new Error("El tamaño anunciado por Google Drive no es válido o supera el límite.");
       }
-    } finally {
-      reader.releaseLock();
+      const firstChunk = Buffer.from(await response.arrayBuffer());
+      const firstEnd = Number(rangeMatch[2]);
+      if (firstChunk.length !== firstEnd + 1) throw new Error("Google Drive entregó incompleto el primer bloque de audio.");
+      audioChunks.push(firstChunk);
+      receivedBytes = firstChunk.length;
+      const chunkSize = 2 * 1024 * 1024;
+      const ranges = [];
+      for (let offset = receivedBytes; offset < totalBytes; offset += chunkSize) {
+        ranges.push({ start: offset, end: Math.min(offset + chunkSize - 1, totalBytes - 1) });
+      }
+      let nextRange = 0;
+      async function rangeWorker() {
+        while (true) {
+          const index = nextRange++;
+          if (index >= ranges.length) return;
+          const part = ranges[index];
+          const partResponse = await fetch(driveMediaUrl, {
+            headers: { Authorization: "Bearer " + token, Range: `bytes=${part.start}-${part.end}` },
+            signal: AbortSignal.timeout(90000)
+          });
+          if (partResponse.status !== 206) {
+            await partResponse.body?.cancel().catch(() => {});
+            throw new Error(`Google Drive no aceptó el bloque ${part.start}-${part.end} (HTTP ${partResponse.status}).`);
+          }
+          const partRange = partResponse.headers.get("content-range") || "";
+          if (partRange !== `bytes ${part.start}-${part.end}/${totalBytes}`) {
+            await partResponse.body?.cancel().catch(() => {});
+            throw new Error("Google Drive devolvió un rango de audio inesperado.");
+          }
+          const partBytes = Buffer.from(await partResponse.arrayBuffer());
+          if (partBytes.length !== part.end - part.start + 1) {
+            throw new Error("Google Drive entregó incompleto un bloque de audio.");
+          }
+          audioChunks[index + 1] = partBytes;
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(4, ranges.length) }, () => rangeWorker()));
+      receivedBytes = audioChunks.reduce((sum, chunk) => sum + chunk.length, 0);
+      console.log("[NOVA MUSIC] Descarga por bloques completada.", { chunks: audioChunks.length, concurrency: Math.min(4, ranges.length), bytes: receivedBytes });
+    } else {
+      // Compatibilidad: si el servidor ignora Range, consumimos la respuesta completa.
+      const reader = response.body.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value || !value.byteLength) continue;
+          receivedBytes += value.byteLength;
+          if (receivedBytes > MAX_AUDIO_BYTES) {
+            await reader.cancel("Archivo superior al límite configurado").catch(() => {});
+            throw new Error("El archivo supera el límite configurado para NOVA BOT.");
+          }
+          audioChunks.push(Buffer.from(value));
+        }
+      } finally {
+        reader.releaseLock();
+      }
     }
     if (!receivedBytes) throw new Error("Google Drive devolvió un archivo vacío.");
     if (declaredLength && receivedBytes !== declaredLength) {
