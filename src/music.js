@@ -263,7 +263,7 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
       const driveMediaUrl = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media";
       response = await fetch(driveMediaUrl, {
         headers: { Authorization: "Bearer " + token, Range: "bytes=0-2097151" },
-        signal: AbortSignal.timeout(90000)
+        signal: AbortSignal.timeout(300000)
       });
       console.log("[NOVA MUSIC] Google Drive respondió a la solicitud inicial.", { httpStatus: response.status, elapsedMs: Date.now() - downloadStartedAt, contentRange: response.headers.get("content-range"), declaredBytes: Number(response.headers.get("content-length") || song.size || 0) || null });
       mimeType = audioMimeType(song);
@@ -316,7 +316,7 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
           const part = ranges[index];
           const partResponse = await fetch(driveMediaUrl, {
             headers: { Authorization: "Bearer " + token, Range: `bytes=${part.start}-${part.end}` },
-            signal: AbortSignal.timeout(90000)
+            signal: AbortSignal.timeout(300000)
           });
           if (partResponse.status !== 206) {
             await partResponse.body?.cancel().catch(() => {});
