@@ -274,6 +274,8 @@ function helpText(isAdmin) {
     "Puedo buscar canciones del catálogo NOVA MUSIC y enviarlas como archivo por WhatsApp.",
     "",
     "• *buscar artista o título* — buscar canciones",
+    "• *siguiente* / *anterior* — cambiar página de resultados",
+    "• *pagina 2* — ir a una página específica",
     "• *enviar 1* — recibir la canción como archivo",
     "• *acceso* — solicitar autorización para recibir música"
   ];
@@ -282,6 +284,19 @@ function helpText(isAdmin) {
 }
 
 const lastSearch = new Map();
+const searchResults = new Map();
+const SEARCH_PAGE_SIZE = 25;
+function formatSearchPage(chatKey, pageNumber) {
+  const result = searchResults.get(chatKey);
+  if (!result || !result.songs.length) return null;
+  const totalPages = Math.ceil(result.songs.length / SEARCH_PAGE_SIZE);
+  const page = Math.max(1, Math.min(totalPages, Number(pageNumber) || 1));
+  const songs = result.songs.slice((page - 1) * SEARCH_PAGE_SIZE, page * SEARCH_PAGE_SIZE);
+  lastSearch.set(chatKey, songs);
+  result.page = page;
+  const rows = songs.map((song, index) => `${index + 1}. *${song.title || "Sin título"}* — ${song.artist || "Artista desconocido"}${song.album ? " · Álbum: " + song.album : ""}`);
+  return `🎵 *RESULTADOS NOVA MUSIC*\nBúsqueda: ${result.query}\nPágina ${page} de ${totalPages} · ${result.songs.length} canciones\n\n${rows.join("\n")}\n\nEnvía *enviar 1*, *enviar 2*, etc.\n` + (page < totalPages ? `Siguiente página: *siguiente* o *pagina ${page + 1}*` : "Llegaste al final de los resultados.") + (page > 1 ? `\nPágina anterior: *anterior*` : "");
+}
 async function denyAndRegister(chat, senderPhone) {
   const result = await requestWhatsAppAccess(senderPhone);
   if (result === "approved") return sendText(chat, "✅ Tu número ya tiene autorización. Escribe *buscar* seguido del título o artista.");
@@ -382,7 +397,7 @@ async function handleMessage(chat, rawText, senderPhone) {
   const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
   const isUserCommand = ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
-    /^(lista|lista +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
+    /^(lista|lista +[0-9]+)$/.test(lower) || /^(siguiente|anterior|pagina +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
   const isAdminCommand = isAdmin && (/^(solicitudes|usuarios|botkeep|botkeep detalles)$/.test(lower) ||
     /^(aprobar|revocar|estado) +[+0-9 ()-]+$/.test(lower));
   // Ignorar desde el inicio cualquier mensaje que no sea un comando reconocido.
@@ -404,6 +419,17 @@ async function handleMessage(chat, rawText, senderPhone) {
       rows.join("\n") +
       `\n\nPara recibir una canción escribe *enviar 1*, *enviar 2*, etc.\nPara ver otra página: *lista ${Math.min(page.page + 1, page.totalPages)}*.`);
   }
+  if (/^(siguiente|anterior|pagina +[0-9]+)$/.test(lower)) {
+    if (!isAdmin && !(await hasWhatsAppAccess(senderPhone))) return denyAndRegister(chat, senderPhone);
+    const result = searchResults.get(searchKey);
+    if (!result) return sendText(chat, "Primero busca un artista o canción con *buscar artista*.");
+    const target = lower === "siguiente" ? result.page + 1
+      : lower === "anterior" ? result.page - 1
+      : Number(lower.match(/^pagina +([0-9]+)$/)[1]);
+    const pageText = formatSearchPage(searchKey, target);
+    if (!pageText) return sendText(chat, "No hay más páginas en esa dirección.");
+    return sendText(chat, pageText);
+  }
   const requestsMusic = lower.startsWith("buscar ") || lower.startsWith("enviar ");
   if (requestsMusic && !isAdmin && !(await hasWhatsAppAccess(senderPhone))) return denyAndRegister(chat, senderPhone);
   if (lower.startsWith("buscar ")) {
@@ -411,8 +437,8 @@ async function handleMessage(chat, rawText, senderPhone) {
     if (!query) return sendText(chat, "Escribe qué canción o artista buscas. Ejemplo: *buscar Shakira*");
     const songs = await searchSongs(query);
     if (!songs.length) return sendText(chat, "No encontré canciones publicadas con ese nombre. Prueba con otro título o artista.");
-    lastSearch.set(searchKey, songs);
-    return sendText(chat, "🎵 *RESULTADOS NOVA MUSIC*\n\n" + songs.map((s,i)=>`${i+1}. *${s.title || "Sin título"}* — ${s.artist || "Artista desconocido"}${s.album ? " · Álbum: " + s.album : ""}`).join("\n") + "\n\nPara recibir una canción como archivo, escribe *enviar 1*, *enviar 2*, etc.");
+    searchResults.set(searchKey, { query, songs, page: 1 });
+    return sendText(chat, formatSearchPage(searchKey, 1));
   }
   if (lower.startsWith("enviar ")) {
     const index = Number(text.slice(7).trim()) - 1;
