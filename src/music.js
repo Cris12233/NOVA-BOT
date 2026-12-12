@@ -1,5 +1,6 @@
 import { parseStream } from "music-metadata";
 import { Readable } from "node:stream";
+import { createSign } from "node:crypto";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
@@ -16,20 +17,56 @@ let catalogRefreshPromise = null;
 
 async function getGoogleAccessToken() {
   if (cachedGoogleAccessToken && Date.now() < googleTokenExpiresAt - 60000) return cachedGoogleAccessToken;
-  const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN } = process.env;
-  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REFRESH_TOKEN) {
-    throw new Error("Faltan GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET o GOOGLE_REFRESH_TOKEN en las variables privadas de Botkeep.");
+
+  const serviceAccountJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  let response;
+
+  if (serviceAccountJson) {
+    let account;
+    try { account = JSON.parse(serviceAccountJson); }
+    catch { throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON no contiene un JSON válido."); }
+    if (!account.client_email || !account.private_key) {
+      throw new Error("La clave de cuenta de servicio no incluye client_email o private_key.");
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const unsigned = encode({ alg: "RS256", typ: "JWT" }) + "." + encode({
+      iss: account.client_email,
+      scope: "https://www.googleapis.com/auth/drive.readonly",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: now,
+      exp: now + 3600
+    });
+    const signer = createSign("RSA-SHA256");
+    signer.update(unsigned);
+    signer.end();
+    const assertion = unsigned + "." + signer.sign(account.private_key).toString("base64url");
+    response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+  } else {
+    const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN } = process.env;
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REFRESH_TOKEN) {
+      throw new Error("Configura GOOGLE_SERVICE_ACCOUNT_JSON en Botkeep (recomendado) o las credenciales OAuth anteriores.");
+    }
+    response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET, refresh_token: GOOGLE_REFRESH_TOKEN, grant_type: "refresh_token" }),
+      signal: AbortSignal.timeout(15000)
+    });
   }
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET, refresh_token: GOOGLE_REFRESH_TOKEN, grant_type: "refresh_token" }),
-    signal: AbortSignal.timeout(15000)
-  });
+
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.access_token) {
     const detail = [data.error, data.error_description, data.error_uri, `HTTP ${response.status}`].filter(Boolean).join(" | ");
-    throw new Error("Google Drive no pudo renovar el acceso: " + (detail || "respuesta no válida de Google"));
+    throw new Error("Google Drive no pudo autenticar la cuenta de servicio/OAuth: " + (detail || "respuesta no válida de Google"));
   }
   cachedGoogleAccessToken = data.access_token;
   googleTokenExpiresAt = Date.now() + Number(data.expires_in || 3600) * 1000;
