@@ -38,18 +38,29 @@ const googleRedirectUri = process.env.GOOGLE_REDIRECT_URI || "https://xhm6r5.bot
 const googleOAuthStates = new Map();
 let pendingGoogleRefreshToken = null;
 
+function cleanGoogleEnv(name) {
+  let value = String(process.env[name] || "").trim();
+  if (value.startsWith(name + "=")) value = value.slice(name.length + 1).trim();
+  if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1).trim();
+  return value;
+}
+
 app.get("/google-drive/diagnostic", requireConnectSecret, (_req, res) => {
   const rawToken = String(process.env.GOOGLE_REFRESH_TOKEN || "");
-  const token = rawToken.trim();
-  const clientId = String(process.env.GOOGLE_CLIENT_ID || "").trim();
-  const clientSecret = String(process.env.GOOGLE_CLIENT_SECRET || "").trim();
+  const token = cleanGoogleEnv("GOOGLE_REFRESH_TOKEN");
+  const clientId = cleanGoogleEnv("GOOGLE_CLIENT_ID");
+  const clientSecret = cleanGoogleEnv("GOOGLE_CLIENT_SECRET");
   res.set("Cache-Control", "no-store");
   res.json({
     serviceAccountConfigured: Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON),
     oauth: {
       clientIdConfigured: Boolean(clientId),
       clientIdSuffix: clientId ? clientId.slice(-24) : null,
+      clientIdHasWhitespace: /\\s/.test(String(process.env.GOOGLE_CLIENT_ID || "")),
+      clientIdHasOuterQuotes: /^(["']).*\\1$/.test(String(process.env.GOOGLE_CLIENT_ID || "").trim()),
       clientSecretConfigured: Boolean(clientSecret),
+      clientSecretHasWhitespace: /\\s/.test(String(process.env.GOOGLE_CLIENT_SECRET || "")),
+      clientSecretHasOuterQuotes: /^(["']).*\\1$/.test(String(process.env.GOOGLE_CLIENT_SECRET || "").trim()),
       refreshTokenConfigured: Boolean(token),
       refreshTokenLength: token.length,
       refreshTokenHasAssignmentPrefix: /^GOOGLE_REFRESH_TOKEN\s*=/i.test(token),
@@ -60,18 +71,51 @@ app.get("/google-drive/diagnostic", requireConnectSecret, (_req, res) => {
   });
 });
 
+app.post("/google-drive/test", requireConnectSecret, async (_req, res) => {
+  const clientId = cleanGoogleEnv("GOOGLE_CLIENT_ID");
+  const clientSecret = cleanGoogleEnv("GOOGLE_CLIENT_SECRET");
+  const refreshToken = cleanGoogleEnv("GOOGLE_REFRESH_TOKEN");
+  res.set("Cache-Control", "no-store");
+  if (!clientId || !clientSecret || !refreshToken) {
+    return res.status(400).json({ ok: false, code: "missing_configuration", message: "Falta una o más variables privadas de Google." });
+  }
+  try {
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data.access_token) {
+      return res.json({ ok: true, code: "token_valid", message: "Google aceptó las credenciales y el token. La conexión OAuth funciona." });
+    }
+    const code = String(data.error || "unknown");
+    const message = code === "invalid_client"
+      ? "Google rechazó el ID o secreto del cliente OAuth. El problema está en las credenciales del cliente guardadas en Botkeep."
+      : code === "invalid_grant"
+        ? "Google rechazó el token de actualización para este cliente. El token está revocado, vencido o fue emitido para otro cliente OAuth."
+        : "Google rechazó la conexión OAuth. Código: " + code + (data.error_description ? " · " + String(data.error_description).slice(0, 180) : "");
+    return res.status(400).json({ ok: false, code, message });
+  } catch (error) {
+    return res.status(502).json({ ok: false, code: "network_error", message: "No se pudo contactar a Google: " + String(error.message || error).slice(0, 160) });
+  }
+});
+
 app.get("/google-drive", (_req, res) => {
-  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Google Drive</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Google Drive</h2><p>Autoriza la cuenta de Google que utilizará NOVA BOT.</p><input id="secret" type="password" placeholder="Clave privada de conexión" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="start" style="padding:13px;width:100%">Conectar Google Drive</button><button id="token" style="padding:13px;width:100%;margin-top:8px">Mostrar token de actualización</button><button id="diagnostic" style="padding:13px;width:100%;margin-top:8px">Revisar configuración (sin mostrar secretos)</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
+  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Google Drive</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Google Drive</h2><p>Autoriza la cuenta de Google que utilizará NOVA BOT.</p><input id="secret" type="password" placeholder="Clave privada de conexión" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="start" style="padding:13px;width:100%">Conectar Google Drive</button><button id="token" style="padding:13px;width:100%;margin-top:8px">Mostrar token de actualización</button><button id="diagnostic" style="padding:13px;width:100%;margin-top:8px">Revisar configuración (sin mostrar secretos)</button><button id="test" style="padding:13px;width:100%;margin-top:8px">Probar conexión real con Google</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
 const $=id=>document.getElementById(id);const headers=()=>({"Authorization":"Bearer "+$("secret").value.trim(),"Content-Type":"application/json"});
 $("start").onclick=async()=>{try{const r=await fetch("/google-drive/start",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");location.href=d.url}catch(e){$("result").textContent=e.message}};
 $("token").onclick=async()=>{try{const r=await fetch("/google-drive/token",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");$("result").textContent="GOOGLE_REFRESH_TOKEN="+d.refreshToken+"\\nCópialo a las variables privadas de Botkeep y después elimina este texto de la pantalla."}catch(e){$("result").textContent=e.message}};
 $("diagnostic").onclick=async()=>{try{const r=await fetch("/google-drive/diagnostic",{headers:headers()});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");$("result").textContent=JSON.stringify(d,null,2)}catch(e){$("result").textContent=e.message}};
+$("test").onclick=async()=>{try{$("result").textContent="Probando conexión con Google…";const r=await fetch("/google-drive/test",{method:"POST",headers:headers(),body:"{}"});const d=await r.json();$("result").textContent=(d.ok?"✅ ":"❌ ")+d.message}catch(e){$("result").textContent="❌ "+e.message}};
 </script></body></html>`);
 });
 
 app.post("/google-drive/start", requireConnectSecret, (_req, res) => {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) return res.status(503).json({ error: "Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en Botkeep." });
+  const clientId = cleanGoogleEnv("GOOGLE_CLIENT_ID");
+  const clientSecret = cleanGoogleEnv("GOOGLE_CLIENT_SECRET");
+  if (!clientId || !clientSecret) return res.status(503).json({ error: "Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en Botkeep." });
   const state = randomBytes(32).toString("hex");
   googleOAuthStates.set(state, Date.now() + 10 * 60 * 1000);
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -99,8 +143,8 @@ app.get("/google-drive/callback", async (req, res) => {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code: String(code || ""),
-        client_id: process.env.GOOGLE_CLIENT_ID || "",
-        client_secret: process.env.GOOGLE_CLIENT_SECRET || "",
+        client_id: cleanGoogleEnv("GOOGLE_CLIENT_ID"),
+        client_secret: cleanGoogleEnv("GOOGLE_CLIENT_SECRET"),
         redirect_uri: googleRedirectUri,
         grant_type: "authorization_code"
       })
