@@ -200,7 +200,7 @@ async function handleMessage(chat, rawText, senderPhone) {
     const songs = await searchSongs(query);
     if (!songs.length) return sendText(chat, "No encontré canciones publicadas con ese nombre. Prueba con otro título o artista.");
     lastSearch.set(searchKey, songs);
-    return sendText(chat, "🎵 *RESULTADOS NOVA MUSIC*\n\n" + songs.map((s,i)=>`${i+1}. *${s.title || "Sin título"}* — ${s.artist || "Artista desconocido"}`).join("\n") + "\n\nPara recibir una canción como archivo, escribe *enviar 1*, *enviar 2*, etc.");
+    return sendText(chat, "🎵 *RESULTADOS NOVA MUSIC*\n\n" + songs.map((s,i)=>`${i+1}. *${s.title || "Sin título"}* — ${s.artist || "Artista desconocido"}${s.album ? " · Álbum: " + s.album : ""}`).join("\n") + "\n\nPara recibir una canción como archivo, escribe *enviar 1*, *enviar 2*, etc.");
   }
   if (lower.startsWith("enviar ")) {
     const index = Number(text.slice(7).trim()) - 1;
