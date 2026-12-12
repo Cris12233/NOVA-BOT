@@ -51,14 +51,24 @@ async function getGoogleAccessToken() {
       signal: AbortSignal.timeout(15000)
     });
   } else {
-    const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN } = process.env;
-    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REFRESH_TOKEN) {
-      throw new Error("Configura GOOGLE_SERVICE_ACCOUNT_JSON en Botkeep (recomendado) o las credenciales OAuth anteriores.");
+    const cleanEnv = (name) => {
+      let value = String(process.env[name] || "").trim();
+      if (value.startsWith(name + "=")) value = value.slice(name.length + 1).trim();
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1).trim();
+      }
+      return value;
+    };
+    const clientId = cleanEnv("GOOGLE_CLIENT_ID");
+    const clientSecret = cleanEnv("GOOGLE_CLIENT_SECRET");
+    const refreshToken = cleanEnv("GOOGLE_REFRESH_TOKEN");
+    if (!clientId || !clientSecret || !refreshToken) {
+      throw new Error("Configura GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_REFRESH_TOKEN en las variables privadas de Botkeep.");
     }
     response = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET, refresh_token: GOOGLE_REFRESH_TOKEN, grant_type: "refresh_token" }),
+      body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
       signal: AbortSignal.timeout(15000)
     });
   }
