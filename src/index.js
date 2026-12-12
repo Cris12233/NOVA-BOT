@@ -96,54 +96,55 @@ function helpText(isAdmin) {
 }
 
 const lastSearch = new Map();
-async function denyAndRegister(from) {
-  const result = await requestWhatsAppAccess(from);
-  if (result === "approved") return sendText(from, "✅ Tu número ya tiene autorización. Escribe *buscar* seguido del título o artista.");
+async function denyAndRegister(chat, senderPhone) {
+  const result = await requestWhatsAppAccess(senderPhone);
+  if (result === "approved") return sendText(chat, "✅ Tu número ya tiene autorización. Escribe *buscar* seguido del título o artista.");
   const contact = adminNumber ? `📲 Contacta al administrador: +${adminNumber}\n\n` : "";
-  return sendText(from, "🔒 *ACCESO NO AUTORIZADO*\n\nPara recibir canciones mediante NOVA BOT necesitas autorización. Tu solicitud quedó registrada y está pendiente de revisión.\n\n" + contact + "Cuando el administrador apruebe tu número podrás pedir canciones por WhatsApp. 🎵\n\n*NOVA MUSIC · NOVA BOT*");
+  return sendText(chat, "🔒 *ACCESO NO AUTORIZADO*\n\nPara recibir canciones mediante NOVA BOT necesitas autorización. Tu solicitud quedó registrada y está pendiente de revisión.\n\n" + contact + "Cuando el administrador apruebe tu número podrás pedir canciones por WhatsApp. 🎵\n\n*NOVA MUSIC · NOVA BOT*");
 }
-async function handleAdminCommand(from, text) {
+async function handleAdminCommand(chat, senderPhone, text) {
   const lower = text.toLowerCase();
   if (lower === "solicitudes") {
     const rows = await listPendingAccess();
-    return sendText(from, rows.length ? "📥 *SOLICITUDES PENDIENTES*\n\n" + rows.map((r,i)=>`${i+1}. +${r.phone}`).join("\n") + "\n\nPara autorizar: *aprobar número*" : "📭 No hay solicitudes pendientes.");
+    return sendText(chat, rows.length ? "📥 *SOLICITUDES PENDIENTES*\n\n" + rows.map((r,i)=>`${i+1}. +${r.phone}`).join("\n") + "\n\nPara autorizar: *aprobar número*" : "📭 No hay solicitudes pendientes.");
   }
   const approve = lower.match(/^aprobar +([+0-9 ()-]+)$/);
-  if (approve) { const phone = await approveWhatsAppAccess(approve[1], from); return sendText(from, `✅ El número +${phone} ya puede recibir canciones por WhatsApp.`); }
+  if (approve) { const phone = await approveWhatsAppAccess(approve[1], senderPhone); return sendText(chat, `✅ El número +${phone} ya puede recibir canciones por WhatsApp.`); }
   const revoke = lower.match(/^revocar +([+0-9 ()-]+)$/);
-  if (revoke) { const phone = normalizePhone(revoke[1]); const found = await revokeWhatsAppAccess(phone); return sendText(from, found ? `🚫 Se revocó el acceso de +${phone}.` : `No encontré el número +${phone} en el registro.`); }
-  if (lower === "usuarios") { const rows = await listApprovedAccess(); return sendText(from, rows.length ? "👥 *USUARIOS AUTORIZADOS*\n\n" + rows.map((r,i)=>`${i+1}. +${r.phone}`).join("\n") : "Todavía no hay usuarios autorizados."); }
+  if (revoke) { const phone = normalizePhone(revoke[1]); const found = await revokeWhatsAppAccess(phone); return sendText(chat, found ? `🚫 Se revocó el acceso de +${phone}.` : `No encontré el número +${phone} en el registro.`); }
+  if (lower === "usuarios") { const rows = await listApprovedAccess(); return sendText(chat, rows.length ? "👥 *USUARIOS AUTORIZADOS*\n\n" + rows.map((r,i)=>`${i+1}. +${r.phone}`).join("\n") : "Todavía no hay usuarios autorizados."); }
   const status = lower.match(/^estado +([+0-9 ()-]+)$/);
-  if (status) { const phone = normalizePhone(status[1]); const value = await getWhatsAppAccessStatus(phone); const labels = {approved:"✅ Autorizado",pending:"🕓 Pendiente",revoked:"🚫 Revocado",not_found:"No registrado"}; return sendText(from, `Estado de +${phone}: ${labels[value] || value}.`); }
+  if (status) { const phone = normalizePhone(status[1]); const value = await getWhatsAppAccessStatus(phone); const labels = {approved:"✅ Autorizado",pending:"🕓 Pendiente",revoked:"🚫 Revocado",not_found:"No registrado"}; return sendText(chat, `Estado de +${phone}: ${labels[value] || value}.`); }
   return null;
 }
-async function handleMessage(from, rawText) {
+async function handleMessage(chat, rawText, senderPhone) {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
-  const isAdmin = Boolean(adminNumber && normalizePhone(from) === adminNumber);
-  if (isAdmin) { const reply = await handleAdminCommand(from, text); if (reply) return reply; }
-  if (["hola","buenas","hey","holi","menu","menú","ayuda","help"].includes(lower)) return sendText(from, helpText(isAdmin));
-  if (lower === "acceso" && isAdmin) return sendText(from, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
-  if (lower === "acceso") return denyAndRegister(from);
+  const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
+  const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
+  if (isAdmin) { const reply = await handleAdminCommand(chat, senderPhone, text); if (reply) return reply; }
+  if (["hola","buenas","hey","holi","menu","menú","ayuda","help"].includes(lower)) return sendText(chat, helpText(isAdmin));
+  if (lower === "acceso" && isAdmin) return sendText(chat, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
+  if (lower === "acceso") return denyAndRegister(chat, senderPhone);
   const requestsMusic = lower.startsWith("buscar ") || lower.startsWith("enviar ");
-  if (requestsMusic && !isAdmin && !(await hasWhatsAppAccess(from))) return denyAndRegister(from);
+  if (requestsMusic && !isAdmin && !(await hasWhatsAppAccess(senderPhone))) return denyAndRegister(from);
   if (lower.startsWith("buscar ")) {
     const query = text.slice(7).trim();
-    if (!query) return sendText(from, "Escribe qué canción o artista buscas. Ejemplo: *buscar Shakira*");
+    if (!query) return sendText(chat, "Escribe qué canción o artista buscas. Ejemplo: *buscar Shakira*");
     const songs = await searchSongs(query);
-    if (!songs.length) return sendText(from, "No encontré canciones publicadas con ese nombre. Prueba con otro título o artista.");
-    lastSearch.set(from, songs);
-    return sendText(from, "🎵 *RESULTADOS NOVA MUSIC*\n\n" + songs.map((s,i)=>`${i+1}. *${s.title || "Sin título"}* — ${s.artist || "Artista desconocido"}`).join("\n") + "\n\nPara recibir una canción como archivo, escribe *enviar 1*, *enviar 2*, etc.");
+    if (!songs.length) return sendText(chat, "No encontré canciones publicadas con ese nombre. Prueba con otro título o artista.");
+    lastSearch.set(searchKey, songs);
+    return sendText(chat, "🎵 *RESULTADOS NOVA MUSIC*\n\n" + songs.map((s,i)=>`${i+1}. *${s.title || "Sin título"}* — ${s.artist || "Artista desconocido"}`).join("\n") + "\n\nPara recibir una canción como archivo, escribe *enviar 1*, *enviar 2*, etc.");
   }
   if (lower.startsWith("enviar ")) {
     const index = Number(text.slice(7).trim()) - 1;
-    const songs = lastSearch.get(from) || [];
-    if (!Number.isInteger(index) || index < 0 || index >= songs.length) return sendText(from, "Primero busca una canción con *buscar artista o título*. Después escribe *enviar 1*.");
-    await sendText(from, "⏳ Estoy preparando el archivo de NOVA MUSIC…");
-    await sendSongAsFile(songs[index], from, sendDocument);
+    const songs = lastSearch.get(searchKey) || [];
+    if (!Number.isInteger(index) || index < 0 || index >= songs.length) return sendText(chat, "Primero busca una canción con *buscar artista o título*. Después escribe *enviar 1*.");
+    await sendText(chat, "⏳ Estoy preparando el archivo de NOVA MUSIC…");
+    await sendSongAsFile(songs[index], chat, sendDocument);
     return;
   }
-  return sendText(from, "🎵 Puedo buscar canciones y enviarlas como archivo por WhatsApp. Escribe *ayuda* para ver los comandos.");
+  return sendText(chat, "🎵 Puedo buscar canciones y enviarlas como archivo por WhatsApp. Escribe *ayuda* para ver los comandos.");
 }
 
 setMessageHandler(handleMessage);
