@@ -290,7 +290,9 @@ function formatSearchPage(chatKey, pageNumber) {
   const result = searchResults.get(chatKey);
   if (!result || !result.songs.length) return null;
   const totalPages = Math.ceil(result.songs.length / SEARCH_PAGE_SIZE);
-  const page = Math.max(1, Math.min(totalPages, Number(pageNumber) || 1));
+  const requestedPage = Number(pageNumber) || 1;
+  if (requestedPage < 1 || requestedPage > totalPages) return null;
+  const page = requestedPage;
   const songs = result.songs.slice((page - 1) * SEARCH_PAGE_SIZE, page * SEARCH_PAGE_SIZE);
   lastSearch.set(chatKey, songs);
   result.page = page;
