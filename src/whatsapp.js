@@ -156,19 +156,23 @@ export async function startWhatsApp(mode = "qr", phone = "") {
       for (const message of messages || []) {
         if (!message.message || message.key?.fromMe) continue;
         const jid = message.key?.remoteJid;
-        if (!jid || jid.endsWith("@g.us") || jid === "status@broadcast") continue;
-        const phoneJid = message.key?.remoteJidAlt || jid;
-        const from = String(phoneJid).split("@")[0].replace(/\D/g, "");
+        if (!jid || jid === "status@broadcast" || jid.endsWith("@broadcast")) continue;
+        const isGroup = jid.endsWith("@g.us");
+        const senderJid = isGroup
+          ? (message.key?.participantAlt || message.key?.participant)
+          : (message.key?.remoteJidAlt || jid);
+        const senderPhone = String(senderJid || "").split("@")[0].replace(/\D/g, "");
+        const chat = jid;
         const text = message.message.conversation ||
           message.message.extendedTextMessage?.text ||
           message.message.ephemeralMessage?.message?.conversation ||
           message.message.ephemeralMessage?.message?.extendedTextMessage?.text || "";
-        if (!from || !text) continue;
+        if (!senderPhone || !text) continue;
         try {
-          await messageHandler(from, text);
+          await messageHandler(chat, text, senderPhone);
         } catch (error) {
           console.error("Error procesando mensaje:", error.message);
-          try { await sendText(from, "Ups, tuve un problema procesando eso. Intenta de nuevo."); } catch {}
+          try { await sendText(chat, "Ups, tuve un problema procesando eso. Intenta de nuevo."); } catch {}
         }
       }
     });
@@ -185,7 +189,8 @@ export async function startWhatsApp(mode = "qr", phone = "") {
 
 export async function sendText(to, body) {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
-  const jid = `${String(to).replace(/\D/g, "")}@s.whatsapp.net`;
+  const target = String(to);
+  const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
   return sock.sendMessage(jid, { text: String(body).slice(0, 4000) });
 }
 
