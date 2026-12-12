@@ -291,7 +291,7 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
     const audioChunks = [];
     let receivedBytes = 0;
     const rangeHeader = response.headers.get("content-range") || "";
-    const rangeMatch = rangeHeader.match(/^bytes\\s+(\\d+)-(\\d+)\\/(\\d+)$/i);
+    const rangeMatch = rangeHeader.match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
     if (response.status === 206 && rangeMatch && Number(rangeMatch[1]) === 0) {
       const totalBytes = Number(rangeMatch[3]);
       if (!Number.isSafeInteger(totalBytes) || totalBytes <= 0 || totalBytes > MAX_AUDIO_BYTES) {
