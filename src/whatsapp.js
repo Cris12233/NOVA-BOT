@@ -171,8 +171,13 @@ export async function startWhatsApp(mode = "qr", phone = "") {
         try {
           await messageHandler(chat, text, senderPhone);
         } catch (error) {
-          console.error("Error procesando mensaje:", error.message);
-          try { await sendText(chat, "Ups, tuve un problema procesando eso. Intenta de nuevo."); } catch {}
+          console.error("Error procesando mensaje:", {
+            name: error?.name || "Error",
+            message: String(error?.message || error),
+            stage: error?.stage || null,
+            stack: error?.stack || null
+          });
+          try { await sendText(chat, "Ups, tuve un problema procesando eso. Revisa el registro de NOVA BOT para identificar la etapa del fallo."); } catch {}
         }
       }
     });
