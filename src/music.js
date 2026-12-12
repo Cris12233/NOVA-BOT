@@ -189,12 +189,11 @@ async function searchDriveSongs(query) {
   const catalog = await getDriveCatalog();
   const terms = normalizeSearchText(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
-  // Buscar sin distinguir mayúsculas ni acentos y mostrar más de los cinco
-  // resultados anteriores para no ocultar canciones del mismo artista.
+  // Devolver todas las coincidencias; WhatsApp las mostrará en páginas de 25.
   return catalog.filter(song => {
     const haystack = normalizeSearchText([song.artist, song.title, song.album, song.driveFileName].join(" "));
     return terms.every(term => haystack.includes(term));
-  }).slice(0, 25);
+  });
 }
 
 async function searchSupabaseSongs(query) {
