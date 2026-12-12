@@ -252,15 +252,17 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
   try {
     let response;
     let mimeType;
+    let token;
+    let driveMediaUrl;
     if (song.driveFileId) {
       console.log("[NOVA MUSIC] Iniciando renovación de acceso a Google Drive.");
       const authStartedAt = Date.now();
-      const token = await getGoogleAccessToken();
+      token = await getGoogleAccessToken();
       console.log("[NOVA MUSIC] Autenticación de Google completada.", { elapsedMs: Date.now() - authStartedAt });
       stage = "descarga_google_drive";
       console.log("[NOVA MUSIC] Acceso válido; iniciando descarga desde Google Drive:", filename);
       const downloadStartedAt = Date.now();
-      const driveMediaUrl = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media";
+      driveMediaUrl = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media";
       response = await fetch(driveMediaUrl, {
         headers: { Authorization: "Bearer " + token, Range: "bytes=0-2097151" },
         signal: AbortSignal.timeout(300000)
