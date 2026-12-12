@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import readline from "node:readline";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
   sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
 } from "./whatsapp.js";
