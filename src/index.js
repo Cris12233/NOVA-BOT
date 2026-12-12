@@ -52,10 +52,10 @@ app.get("/google-drive/diagnostic", requireConnectSecret, (_req, res) => {
       clientSecretConfigured: Boolean(clientSecret),
       refreshTokenConfigured: Boolean(token),
       refreshTokenLength: token.length,
-      refreshTokenHasAssignmentPrefix: /^GOOGLE_REFRESH_TOKEN\\s*=/i.test(token),
+      refreshTokenHasAssignmentPrefix: /^GOOGLE_REFRESH_TOKEN\s*=/i.test(token),
       refreshTokenHasOuterQuotes: (token.startsWith('"') && token.endsWith('"')) || (token.startsWith("'") && token.endsWith("'")),
-      refreshTokenHasWhitespace: /\\s/.test(token),
-      refreshTokenHasGoogleFormat: /^1\\/\\//.test(token)
+      refreshTokenHasWhitespace: /\s/.test(token),
+      refreshTokenHasGoogleFormat: /^1\/\//.test(token)
     }
   });
 });
