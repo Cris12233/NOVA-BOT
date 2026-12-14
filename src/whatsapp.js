@@ -210,3 +210,20 @@ export async function sendDocument(to, bytes, filename, mimeType, caption) {
     caption: String(caption || "").slice(0, 900)
   });
 }
+
+
+export async function sendGif(to, url, caption = "") {
+  if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
+  const target = String(to);
+  const jid = target.includes("@") ? target : `${target.replace(/\\D/g, "")}@s.whatsapp.net`;
+  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error("No se pudo cargar la animación del casino.");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length > 8 * 1024 * 1024) throw new Error("La animación supera el límite permitido.");
+  return sock.sendMessage(jid, {
+    video: bytes,
+    mimetype: "video/mp4",
+    gifPlayback: true,
+    caption: String(caption).slice(0, 300)
+  });
+}
