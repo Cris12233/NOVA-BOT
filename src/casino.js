@@ -2,13 +2,8 @@ import { randomInt } from "node:crypto";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 
-import sharp from "sharp";
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));}
-async function renderCasinoCard({title,subtitle="",main="",detail=""}){
- const svg=`<svg width="1000" height="700" viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#10091f"/><stop offset=".55" stop-color="#21152e"/><stop offset="1" stop-color="#080b12"/></linearGradient><linearGradient id="gold"><stop stop-color="#93631f"/><stop offset=".5" stop-color="#ffe8a0"/><stop offset="1" stop-color="#a66e24"/></linearGradient><radialGradient id="glow"><stop stop-color="#c18a42" stop-opacity=".34"/><stop offset="1" stop-color="#c18a42" stop-opacity="0"/></radialGradient></defs><rect width="1000" height="700" rx="36" fill="url(#bg)"/><circle cx="500" cy="355" r="380" fill="url(#glow)"/><rect x="26" y="26" width="948" height="648" rx="28" fill="none" stroke="url(#gold)" stroke-width="4"/><path d="M75 155H925M120 565H880" stroke="#c49a55" stroke-opacity=".55"/><text x="500" y="94" text-anchor="middle" fill="#e8c77e" font-family="Georgia,serif" font-size="28" letter-spacing="13">N O V A   C A S I N O</text><text x="500" y="230" text-anchor="middle" fill="#ffe6a0" font-family="Georgia,serif" font-size="65" font-weight="bold">${esc(title)}</text><text x="500" y="290" text-anchor="middle" fill="#d0c1a9" font-family="Arial,sans-serif" font-size="28">${esc(subtitle)}</text><text x="500" y="430" text-anchor="middle" fill="#fff2d5" font-family="Arial,sans-serif" font-size="76" font-weight="bold">${esc(main)}</text><text x="500" y="500" text-anchor="middle" fill="#e4c98c" font-family="Arial,sans-serif" font-size="30">${esc(detail)}</text><text x="500" y="620" text-anchor="middle" fill="#b8a98f" font-family="Arial,sans-serif" font-size="22" letter-spacing="5">NOVACOINS · MONEDA VIRTUAL</text></svg>`;
- return sharp(Buffer.from(svg)).png().toBuffer();
-}
-async function sendCasinoCard(chat,sendImage,sendText,card,caption){if(sendImage){try{return await sendImage(chat,await renderCasinoCard(card),caption)}catch(e){console.error("NOVA CASINO tarjeta:",e.message)}}return sendText(chat,caption)}
+
+async function sendCasinoCard(chat,sendImage,sendText,card,caption){return sendText(chat,caption)}
 
 const dir=path.resolve(process.env.NOVA_CASINO_DATA_DIR||"./data"),file=path.join(dir,"casino.json"),games=new Map();
 let queue=Promise.resolve();
