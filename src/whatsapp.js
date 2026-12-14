@@ -227,3 +227,14 @@ export async function sendGif(to, url, caption = "") {
     caption: String(caption).slice(0, 300)
   });
 }
+
+export async function sendImage(to, bytes, caption = "") {
+  if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
+  const target = String(to);
+  const jid = target.includes("@") ? target : `${target.replace(/\\D/g, "")}@s.whatsapp.net`;
+  return sock.sendMessage(jid, {
+    image: Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes),
+    mimetype: "image/png",
+    caption: String(caption).slice(0, 900)
+  });
+}
