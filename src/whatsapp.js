@@ -216,9 +216,16 @@ export async function sendGif(to, url, caption = "") {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
   const target = String(to);
   const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
-  if (!response.ok) throw new Error("No se pudo cargar la animación del casino.");
-  const bytes = Buffer.from(await response.arrayBuffer());
+  let bytes;
+  if (Buffer.isBuffer(url)) {
+    bytes = url;
+  } else if (url) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error("No se pudo cargar la animación del casino.");
+    bytes = Buffer.from(await response.arrayBuffer());
+  } else {
+    throw new Error("No se pudo generar la animación del casino.");
+  }
   if (bytes.length > 8 * 1024 * 1024) throw new Error("La animación supera el límite permitido.");
   return sock.sendMessage(jid, {
     video: bytes,
