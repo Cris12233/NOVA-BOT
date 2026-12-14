@@ -11,7 +11,7 @@ async function animateCasino(chat,sendGif,type,data,label){
     await sendGif(chat,video,label);
   }catch(error){
     console.error("NOVA CASINO · error creando animación:",error?.message||error);
-    await sendGif(chat,null,label).catch(()=>{});
+    // El mensaje de resultado textual se envía después, aunque falle el renderizado.
   }
 }
 async function sendCasinoCard(chat,sendImage,sendText,card,caption){return sendText(chat,caption)}
