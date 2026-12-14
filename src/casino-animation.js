@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-const W=720,FRAMES=30,FPS=15,GOLD="#f4ca70",CREAM="#fff3d2",MUTED="#b5a58a";
+const W=540,FRAMES=20,FPS=12,GOLD="#f4ca70",CREAM="#fff3d2",MUTED="#b5a58a";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
 const money=n=>Number(n||0).toLocaleString("es-MX");
 const tx=(x,y,v,size=28,fill=CREAM,weight=700,anchor="middle")=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-family="Arial,sans-serif" font-size="'+size+'" font-weight="'+weight+'" text-anchor="'+anchor+'">'+esc(v)+'</text>';
@@ -23,8 +23,38 @@ const order=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20
 function polar(cx,cy,r,a){let q=(a-90)*Math.PI/180;return [cx+r*Math.cos(q),cy+r*Math.sin(q)];}
 function sector(cx,cy,r,a,b){let p=polar(cx,cy,r,a),q=polar(cx,cy,r,b);return "M"+cx+" "+cy+"L"+p[0]+" "+p[1]+"A"+r+" "+r+" 0 0 1 "+q[0]+" "+q[1]+"Z";}
 function rouletteSvg(d,f){let step=360/37,idx=order.indexOf(d.number),rot=f>=25?-(idx*step+step/2):-f*19,ball=polar(360,505,228,f>=25?0:f*43),wedges="";for(let i=0;i<37;i++){let n=order[i],a=i*step,p=polar(360,505,180,a+step/2),color=n===0?"#16845b":reds.has(n)?"#a52c3a":"#171923";wedges+='<path d="'+sector(360,505,218,a,a+step)+'" fill="'+color+'" stroke="#e5bd6b" stroke-width="2"/>'+tx(p[0],p[1]+5,n,14,"#fff3d2",700);}let body='<circle cx="360" cy="505" r="238" fill="#9b7137" stroke="'+GOLD+'" stroke-width="8"/><g transform="rotate('+rot+' 360 505)">'+wedges+'<circle cx="360" cy="505" r="66" fill="url(#gold)" stroke="#fff0ae" stroke-width="5"/><circle cx="360" cy="505" r="43" fill="#21152a"/></g><path d="M360 256l-19 42h38z" fill="#fff0ae" stroke="#6c4b21" stroke-width="4"/><circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="11" fill="#fff7d6" stroke="#8d672f" stroke-width="4"/>'+(f>=25?'<rect x="140" y="735" width="440" height="62" rx="18" fill="#100d18" stroke="url(#gold)" stroke-width="3"/>'+tx(360,777,d.number+" · "+String(d.color).toUpperCase(),30,d.color==="rojo"?"#ef8585":d.color==="negro"?"#d8d8e4":"#62d6a0",900)+tx(360,690,d.win>0?"¡GANASTE +"+money(d.win)+"!":"SIN PREMIO",25,d.win>0?GOLD:CREAM,900):tx(360,790,"LA BOLA SIGUE GIRANDO…",22,MUTED,700));return base("RULETA EUROPEA",f>=25?"LA BOLA SE DETUVO":"NO APUESTES LOS OJOS",body);}
-function cardSvg(x,y,c,visible){if(!visible)return '<rect x="'+x+'" y="'+y+'" width="112" height="160" rx="13" fill="#242039" stroke="'+GOLD+'" stroke-width="4"/>'+tx(x+56,y+98,"N",52,GOLD,900);let red=["♥️","♦️"].includes(c.s),col=red?"#bd3447":"#171923";return '<rect x="'+x+'" y="'+y+'" width="112" height="160" rx="13" fill="#fff7e8" stroke="'+GOLD+'" stroke-width="4"/>'+tx(x+18,y+32,c.v,23,col,900,"start")+tx(x+56,y+101,c.s,44,col,900)+tx(x+94,y+145,c.v,23,col,900,"end");}
-function blackjackSvg(d,f){let p=Math.min(d.hand.length,Math.max(0,Math.floor((f-2)/3)+1)),q=d.completed&&f>=22?d.dealer.length:1,body=tx(100,330,"CRUPIER",18,MUTED,700,"start");for(let i=0;i<d.dealer.length;i++)body+=cardSvg(70+i*122,345,d.dealer[i],i<q);body+=tx(100,545,"TUS CARTAS",18,MUTED,700,"start");for(let i=0;i<d.hand.length;i++)body+=cardSvg(70+i*122,560,d.hand[i],i<p);let done=!!d.completed&&f>=25;body+=tx(360,755,done?(d.result||"PARTIDA TERMINADA").toUpperCase():"REPARTIENDO CARTAS…",27,done&&d.win>0?GOLD:CREAM,900);if(done)body+=tx(360,790,d.playerValue+" VS "+d.dealerValue+" PUNTOS · "+(d.win>0?"+"+money(d.win):d.draw?"APUESTA DEVUELTA":"SIN PREMIO"),20,CREAM,800);return base("BLACKJACK 21",done?"RESULTADO DE LA MESA":"LAS CARTAS SE REVELAN",body);}
+function suitArt(s,x,y,size=1){
+ const fill=["♥️","♦️"].includes(s)?"#bd3447":"#171923";
+ let shape="";
+ if(s==="♥️")shape='<path d="M0 18C-42 -8 -34 -42 -12 -42C0 -42 8 -34 0 -24C12 -44 38 -40 40 -18C42 0 20 12 0 18Z"/>';
+ else if(s==="♦️")shape='<path d="M0 -44L34 0 0 44 -34 0Z"/>';
+ else if(s==="♣️")shape='<path d="M0 40L-7 8C-34 18 -43 -8 -26 -22C-15 -32 -4 -25 0 -16C4 -34 23 -35 32 -20C44 0 26 17 8 8Z"/>';
+ else shape='<path d="M0 -44C-8 -22 -36 -2 -34 16C-32 32 -12 35 -3 20L-8 44H10L5 20C16 36 36 30 35 14C34 -4 8 -24 0 -44Z"/>';
+ return '<g transform="translate('+x+' '+y+') scale('+size+')" fill="'+fill+'">'+shape+'</g>';
+}
+function cardSvg(x,y,c,visible,w=96,h=142){
+ if(!visible)return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="11" fill="#241d36" stroke="'+GOLD+'" stroke-width="3"/><rect x="'+(x+7)+'" y="'+(y+7)+'" width="'+(w-14)+'" height="'+(h-14)+'" rx="7" fill="none" stroke="#d5a84d" stroke-width="1.5"/><path d="M'+(x+13)+' '+(y+13)+'L'+(x+w-13)+' '+(y+h-13)+'M'+(x+w-13)+' '+(y+13)+'L'+(x+13)+' '+(y+h-13)+'" stroke="#9a7745" stroke-width="2"/>'+tx(x+w/2,y+h/2+12,"N",38,GOLD,900);
+ const rank=String(c.v),suit=c.s;
+ return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="11" fill="#fff8e9" stroke="'+GOLD+'" stroke-width="3"/>'+tx(x+9,y+24,rank,19,["♥️","♦️"].includes(suit)?"#bd3447":"#171923",900,"start")+suitArt(suit,x+w/2,y+h/2+2,0.52)+tx(x+w-9,y+h-9,rank,19,["♥️","♦️"].includes(suit)?"#bd3447":"#171923",900,"end");
+}
+function blackjackSvg(d,f){
+ const playerCount=Math.min(d.hand.length,Math.max(0,Math.floor((f-1)/2)+1));
+ const dealerCount=d.completed&&f>=15?d.dealer.length:1;
+ const w=d.hand.length>5?76:96,h=d.hand.length>5?116:142,gap=10;
+ const dealerW=d.dealer.length>5?76:96,dealerH=d.dealer.length>5?116:142,dealerGap=10;
+ const dealerStart=(720-(d.dealer.length*dealerW+(d.dealer.length-1)*dealerGap))/2;
+ const playerStart=(720-(d.hand.length*w+(d.hand.length-1)*gap))/2;
+ let body=tx(76,318,"CRUPIER",19,MUTED,800,"start");
+ for(let i=0;i<d.dealer.length;i++)body+=cardSvg(dealerStart+i*(dealerW+dealerGap),338,d.dealer[i],i<dealerCount,dealerW,dealerH);
+ body+=tx(76,535,"TUS CARTAS",19,MUTED,800,"start");
+ for(let i=0;i<d.hand.length;i++)body+=cardSvg(playerStart+i*(w+gap),555,d.hand[i],i<playerCount,w,h);
+ body+='<rect x="76" y="738" width="568" height="54" rx="15" fill="#100d18" stroke="#8f6b36" stroke-width="2"/>';
+ body+=tx(360,772,"APUESTA · "+money(d.bet||0)+" NOVACOINS",19,GOLD,800);
+ const done=!!d.completed&&f>=17;
+ body+=tx(360,690,done?(d.result||"PARTIDA TERMINADA").toUpperCase():"REPARTIENDO CARTAS…",25,done&&d.win>0?GOLD:CREAM,900);
+ if(done)body+=tx(360,716,(d.playerValue??0)+" VS "+(d.dealerValue??0)+" PUNTOS · "+(d.win>0?"+"+money(d.win):d.draw?"APUESTA DEVUELTA":"SIN PREMIO"),17,CREAM,800);
+ return base("BLACKJACK 21",done?"RESULTADO REAL DE LA MESA":"CARTAS REALES · REPARTO EN VIVO",body);
+}
 function chestSvg(f){let open=Math.min(1,Math.max(0,(f-7)/12)),ang=-open*36,coins="";for(let i=0;i<12;i++){let a=i*Math.PI/6,t=f/29,dist=20+t*170,x=360+Math.cos(a)*dist,y=550+Math.sin(a)*dist-70*t;coins+='<circle cx="'+x+'" cy="'+y+'" r="'+(7+(i%3)*2)+'" fill="url(#gold)" stroke="#fff0ae" opacity="'+Math.min(1,t*2)+'"/>';}let body=coins+'<ellipse cx="360" cy="650" rx="220" ry="35" fill="#000" opacity=".35"/><path d="M180 520Q180 440 250 420H470Q540 440 540 520V650H180Z" fill="#7a3f22" stroke="url(#gold)" stroke-width="12"/><path d="M180 520H540V650H180Z" fill="#a45b2c" stroke="#e5bd6b" stroke-width="5"/><g transform="rotate('+ang+' 360 520)"><path d="M180 520V440Q180 340 280 340H440Q540 340 540 440V520Z" fill="#8b4a25" stroke="url(#gold)" stroke-width="12"/></g>'+tx(360,740,f>=22?"+250 NOVACOINS":"ABRIENDO TU RECOMPENSA…",f>=22?38:23,GOLD,900);return base("COFRE DIARIO",f>=22?"¡RECOMPENSA DESBLOQUEADA!":"UNA SORPRESA TE ESPERA",body);}
 async function encodeFrames(svgs){if(!ffmpegPath)throw new Error("El codificador de video no está disponible en este servidor.");const dir=await mkdtemp(path.join(os.tmpdir(),"nova-casino-"));try{for(let i=0;i<svgs.length;i++){let png=new Resvg(svgs[i],{fitTo:{mode:"width",value:W}}).render().asPng();await writeFile(path.join(dir,"frame-"+String(i).padStart(3,"0")+".png"),png);}const output=path.join(dir,"casino.mp4");await new Promise((resolve,reject)=>{const proc=spawn(ffmpegPath,["-hide_banner","-loglevel","error","-y","-framerate",String(FPS),"-i",path.join(dir,"frame-%03d.png"),"-frames:v",String(svgs.length),"-c:v","libx264","-preset","ultrafast","-tune","animation","-crf","25","-pix_fmt","yuv420p","-movflags","+faststart","-an",output],{stdio:["ignore","ignore","pipe"]});let err="";proc.stderr.on("data",x=>{err+=x.toString().slice(-2000);});proc.on("error",reject);proc.on("close",code=>code===0?resolve():reject(new Error("No se pudo crear el video: "+err.slice(-500))));});let video=await readFile(output);if(video.length>8*1024*1024)throw new Error("La animación supera el límite de envío.");return video;}finally{await rm(dir,{recursive:true,force:true}).catch(()=>{});}}
 export async function renderCasinoAnimation(type,data={}){let frames=[];for(let i=0;i<FRAMES;i++){if(type==="slots")frames.push(slotsSvg(data,i));else if(type==="roulette")frames.push(rouletteSvg(data,i));else if(type==="blackjack")frames.push(blackjackSvg(data,i));else if(type==="chest")frames.push(chestSvg(i));else throw new Error("Animación de casino desconocida: "+type);}return encodeFrames(frames);}
