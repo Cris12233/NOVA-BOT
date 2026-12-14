@@ -3,9 +3,10 @@ import express from "express";
 import readline from "node:readline";
 import { randomBytes } from "node:crypto";
 import {
-  sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
+  sendText, sendDocument, sendGif, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
 } from "./whatsapp.js";
 import { searchSongs, getSongCatalogPage, sendSongAsFile, testMusicGoogleConnection } from "./music.js";
+import { handleCasino } from "./casino.js";
 import {
   normalizePhone,
   hasWhatsAppAccess,
@@ -277,7 +278,10 @@ function helpText(isAdmin) {
     "• *siguiente* / *anterior* — cambiar página de resultados",
     "• *pagina 2* — ir a una página específica",
     "• *enviar 1* — recibir la canción como archivo",
-    "• *acceso* — solicitar autorización para recibir música"
+    "• *acceso* — solicitar autorización para recibir música",
+    "",
+    "🎰 *NOVA CASINO* — escribe *casino* para ver los juegos",
+    "• saldo · diario · tragamonedas 100 · ruleta rojo 100 · blackjack 100"
   ];
   if (isAdmin) lines.push("", "👑 *ADMINISTRACIÓN*", "• solicitudes", "• aprobar 521XXXXXXXXXX", "• revocar 521XXXXXXXXXX", "• usuarios", "• estado 521XXXXXXXXXX", "• botkeep — estado de recursos", "• botkeep detalles — memoria y actividad del proceso");
   return lines.join("\n");
@@ -398,7 +402,8 @@ async function handleMessage(chat, rawText, senderPhone) {
   const lower = text.toLowerCase();
   const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
-  const isUserCommand = ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
+  const casinoCommand = /^(casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas(?: +[0-9]+)?|ruleta(?: +(rojo|negro|verde) +[0-9]+)?|blackjack(?: +[0-9]+)?|pedir|plantarme)$/.test(lower);
+  const isUserCommand = casinoCommand || ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
     /^(lista|lista +[0-9]+)$/.test(lower) || /^(siguiente|anterior|pagina +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
   const isAdminCommand = isAdmin && (/^(solicitudes|usuarios|botkeep|botkeep detalles)$/.test(lower) ||
     /^(aprobar|revocar|estado) +[+0-9 ()-]+$/.test(lower));
@@ -406,6 +411,7 @@ async function handleMessage(chat, rawText, senderPhone) {
   if (!isUserCommand && !isAdminCommand) return;
   if (isAdmin) { const reply = await handleAdminCommand(chat, senderPhone, text); if (reply) return; }
   if (["ayuda","help","menu","menú"].includes(lower)) return sendText(chat, helpText(isAdmin));
+  if (casinoCommand) { const casinoReply = await handleCasino(chat, senderPhone, text, sendText, sendGif); if (casinoReply !== null) return; }
   if (lower === "acceso" && isAdmin) return sendText(chat, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
   if (lower === "acceso") return denyAndRegister(chat, senderPhone);
   const listCommand = lower.match(/^lista(?: +([0-9]+))?$/);
