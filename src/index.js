@@ -402,7 +402,8 @@ async function handleMessage(chat, rawText, senderPhone) {
   const lower = text.toLowerCase();
   const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
-  const casinoCommand = /^(casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas(?: +[0-9]+)?|ruleta(?: +(rojo|negro|verde) +[0-9]+)?|blackjack(?: +[0-9]+)?|pedir|plantarme)$/.test(lower);
+  // Detectar por el primer término para que errores de formato no silencien los juegos.
+  const casinoCommand = /^(casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta|blackjack|pedir|plantarme)(?:\s|$)/.test(lower);
   const isUserCommand = casinoCommand || ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
     /^(lista|lista +[0-9]+)$/.test(lower) || /^(siguiente|anterior|pagina +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
   const isAdminCommand = isAdmin && (/^(solicitudes|usuarios|botkeep|botkeep detalles)$/.test(lower) ||
