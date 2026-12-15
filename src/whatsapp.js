@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, useMultiFileAuthState, Browsers } from "@whiskeysockets/baileys";
+import makeWASocket, { DisconnectReason, useMultiFileAuthState, Browsers, normalizeMessageContent } from "@whiskeysockets/baileys";
 import pino from "pino";
 import QRCode from "qrcode";
 import path from "node:path";
@@ -152,6 +152,8 @@ export async function startWhatsApp(mode = "qr", phone = "") {
     });
 
     sock.ev.on("messages.upsert", async ({ messages, type }) => {
+      if (sock !== activeSocket) return;
+      console.info("NOVA BOT · evento de mensajes:", type, "| cantidad:", (messages || []).length);
       if (type !== "notify" || !messageHandler) return;
       for (const message of messages || []) {
         if (!message.message || message.key?.fromMe) continue;
@@ -163,11 +165,18 @@ export async function startWhatsApp(mode = "qr", phone = "") {
           : (message.key?.remoteJidAlt || jid);
         const senderPhone = String(senderJid || "").split("@")[0].replace(/\D/g, "");
         const chat = jid;
-        const text = message.message.conversation ||
-          message.message.extendedTextMessage?.text ||
-          message.message.ephemeralMessage?.message?.conversation ||
-          message.message.ephemeralMessage?.message?.extendedTextMessage?.text || "";
-        if (!senderPhone || !text) continue;
+        const content = normalizeMessageContent(message.message) || message.message;
+        const text = content.conversation ||
+          content.extendedTextMessage?.text ||
+          content.imageMessage?.caption ||
+          content.videoMessage?.caption ||
+          content.documentMessage?.caption ||
+          "";
+        if (!senderPhone || !text) {
+          console.info("NOVA BOT · mensaje ignorado (sin texto o remitente válido).");
+          continue;
+        }
+        console.info("NOVA BOT · mensaje recibido:", { chat: isGroup ? "grupo" : "privado", text: String(text).slice(0, 100) });
         try {
           await messageHandler(chat, text, senderPhone);
         } catch (error) {
