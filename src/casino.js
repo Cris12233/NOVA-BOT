@@ -2,7 +2,6 @@ import { randomInt } from "node:crypto";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
-import { renderCasinoAnimation } from "./casino-animation.js";
 
 
 let animationQueue=Promise.resolve();
