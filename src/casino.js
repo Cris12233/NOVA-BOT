@@ -2,39 +2,66 @@ import { randomInt } from "node:crypto";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
+import { renderCasinoAnimation } from "./casino-animation.js";
 
 
 let animationQueue=Promise.resolve();
 let pendingAnimations=0;
+
+async function renderInWorker(type,data){
+  return new Promise((resolve,reject)=>{
+    let settled=false,gotMessage=false;
+    const worker=new Worker(new URL("./casino-animation-worker.js",import.meta.url),{workerData:{type,data}});
+    const timer=setTimeout(()=>{
+      if(settled)return;
+      settled=true;
+      worker.terminate().catch(()=>{});
+      reject(new Error("La generación de la animación superó 45 segundos."));
+    },45000);
+    const finish=(fn,value)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    worker.once("message",result=>{
+      gotMessage=true;
+      if(result?.error)return finish(reject,new Error(result.error));
+      try{return finish(resolve,Buffer.from(result));}
+      catch(error){return finish(reject,error);}
+    });
+    worker.once("error",error=>finish(reject,error));
+    worker.once("exit",code=>{
+      if(!gotMessage&&code!==0)finish(reject,new Error("El proceso de animación terminó con código "+code+"."));
+      else if(!gotMessage)finish(reject,new Error("El proceso terminó sin devolver el video."));
+    });
+  });
+}
+
 function animateCasino(chat,sendGif,type,data,label){
-  if(!sendGif)return;
+  if(typeof sendGif!=="function")return;
   if(pendingAnimations>=4){
-    console.warn("NOVA CASINO · cola de animaciones llena; se prioriza la respuesta del juego.");
+    console.warn("NOVA CASINO · cola llena; se omitió la animación",type);
     return;
   }
   pendingAnimations++;
-  animationQueue=animationQueue.then(()=>new Promise(resolve=>{
-    let settled=false;
-    const finish=()=>{if(settled)return;settled=true;resolve();};
-    const worker=new Worker(new URL("./casino-animation-worker.js",import.meta.url),{workerData:{type,data}});
-    worker.once("message",async result=>{
-      try{
-        if(result?.error)throw new Error(result.error);
-        await sendGif(chat,Buffer.from(result),label);
-      }catch(error){
-        console.error("NOVA CASINO · error enviando animación:",error?.message||error);
-      }finally{finish();}
-    });
-    worker.once("error",error=>{
-      console.error("NOVA CASINO · error del proceso de animación:",error?.message||error);
-      finish();
-    });
-    worker.once("exit",code=>{
-      if(code!==0&&!settled)console.error("NOVA CASINO · proceso de animación terminó con código",code);
-      finish();
-    });
-  })).catch(error=>console.error("NOVA CASINO · cola de animaciones:",error?.message||error))
-    .finally(()=>{pendingAnimations=Math.max(0,pendingAnimations-1);});
+  console.info("NOVA CASINO · animación en cola:",type);
+  animationQueue=animationQueue.then(async()=>{
+    let video;
+    try{
+      video=await renderInWorker(type,data);
+    }catch(workerError){
+      console.error("NOVA CASINO · falló el worker; intentando generación de respaldo:",workerError?.message||workerError);
+      video=await renderCasinoAnimation(type,data);
+    }
+    console.info("NOVA CASINO · video generado:",type,video.length,"bytes");
+    await sendGif(chat,video,label);
+    console.info("NOVA CASINO · video enviado:",type);
+  }).catch(error=>{
+    console.error("NOVA CASINO · no se pudo enviar la animación:",error?.stack||error?.message||error);
+  }).finally(()=>{
+    pendingAnimations=Math.max(0,pendingAnimations-1);
+  });
 }
 async function sendCasinoCard(chat,sendImage,sendText,card,caption){return sendText(chat,caption)}
 
