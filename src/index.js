@@ -281,7 +281,10 @@ function helpText(isAdmin) {
     "• *acceso* — solicitar autorización para recibir música",
     "",
     "🎰 *NOVA CASINO* — escribe *casino* para ver los juegos",
-    "• saldo · diario · tragamonedas 100 · ruleta rojo 100 · blackjack 100"
+    "• saldo · diario · tragamonedas 100",
+    "• Blackjack compartido: blackjack 100 → iniciar → pedir / plantarme",
+    "• Ruleta compartida: ruleta abrir → ruleta rojo 100 → ruleta girar",
+    "• Mesas compartidas por grupo de WhatsApp"
   ];
   if (isAdmin) lines.push("", "👑 *ADMINISTRACIÓN*", "• solicitudes", "• aprobar 521XXXXXXXXXX", "• revocar 521XXXXXXXXXX", "• usuarios", "• estado 521XXXXXXXXXX", "• botkeep — estado de recursos", "• botkeep detalles — memoria y actividad del proceso");
   return lines.join("\n");
@@ -403,7 +406,7 @@ async function handleMessage(chat, rawText, senderPhone) {
   const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
   // Detectar por el primer término para que errores de formato no silencien los juegos.
-  const casinoCommand = /^(casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta|blackjack|pedir|plantarme)(?:\s|$)/.test(lower);
+  const casinoCommand = /^(casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta|blackjack|pedir|plantarme|iniciar|dar|quitar)(?:\s|$)/.test(lower);
   const isUserCommand = casinoCommand || ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
     /^(lista|lista +[0-9]+)$/.test(lower) || /^(siguiente|anterior|pagina +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
   const isAdminCommand = isAdmin && (/^(solicitudes|usuarios|botkeep|botkeep detalles)$/.test(lower) ||
