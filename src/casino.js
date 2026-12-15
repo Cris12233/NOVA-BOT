@@ -51,8 +51,8 @@ function animateCasino(chat,sendGif,type,data,label){
     try{
       video=await renderInWorker(type,data);
     }catch(workerError){
-      console.error("NOVA CASINO · falló el worker; intentando generación de respaldo:",workerError?.message||workerError);
-      video=await renderCasinoAnimation(type,data);
+      console.error("NOVA CASINO · falló la generación en worker:",workerError?.message||workerError);
+      throw workerError;
     }
     console.info("NOVA CASINO · video generado:",type,video.length,"bytes");
     await sendGif(chat,video,label);
