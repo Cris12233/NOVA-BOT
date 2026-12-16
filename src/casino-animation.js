@@ -38,22 +38,35 @@ function cardSvg(x,y,c,visible,w=96,h=142){
  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="11" fill="#fff8e9" stroke="'+GOLD+'" stroke-width="3"/>'+tx(x+9,y+24,rank,19,["♥️","♦️"].includes(suit)?"#bd3447":"#171923",900,"start")+suitArt(suit,x+w/2,y+h/2+2,0.52)+tx(x+w-9,y+h-9,rank,19,["♥️","♦️"].includes(suit)?"#bd3447":"#171923",900,"end");
 }
 function blackjackSvg(d,f){
- const playerCount=Math.min(d.hand.length,Math.max(0,Math.floor((f-1)/2)+1));
- const dealerCount=d.completed&&f>=9?d.dealer.length:1;
- const w=d.hand.length>5?76:96,h=d.hand.length>5?116:142,gap=10;
- const dealerW=d.dealer.length>5?76:96,dealerH=d.dealer.length>5?116:142,dealerGap=10;
- const dealerStart=(720-(d.dealer.length*dealerW+(d.dealer.length-1)*dealerGap))/2;
- const playerStart=(720-(d.hand.length*w+(d.hand.length-1)*gap))/2;
+ const done=!!d.completed&&f>=10,players=Array.isArray(d.players)?d.players:[];
  let body=tx(76,318,"CRUPIER",19,MUTED,800,"start");
- for(let i=0;i<d.dealer.length;i++)body+=cardSvg(dealerStart+i*(dealerW+dealerGap),338,d.dealer[i],i<dealerCount,dealerW,dealerH);
- body+=tx(76,535,"TUS CARTAS",19,MUTED,800,"start");
- for(let i=0;i<d.hand.length;i++)body+=cardSvg(playerStart+i*(w+gap),555,d.hand[i],i<playerCount,w,h);
- body+='<rect x="76" y="738" width="568" height="54" rx="15" fill="#100d18" stroke="#8f6b36" stroke-width="2"/>';
- body+=tx(360,772,"APUESTA · "+money(d.bet||0)+" NOVACOINS",19,GOLD,800);
- const done=!!d.completed&&f>=10;
- body+=tx(360,690,done?(d.result||"PARTIDA TERMINADA").toUpperCase():"REPARTIENDO CARTAS…",25,done&&d.win>0?GOLD:CREAM,900);
- if(done)body+=tx(360,716,(d.playerValue??0)+" VS "+(d.dealerValue??0)+" PUNTOS · "+(d.win>0?"+"+money(d.win):d.draw?"APUESTA DEVUELTA":"SIN PREMIO"),17,CREAM,800);
- return base("BLACKJACK 21",done?"RESULTADO REAL DE LA MESA":"CARTAS REALES · REPARTO EN VIVO",body);
+ const dealer=d.dealer||[],dealerCount=done?dealer.length:Math.min(1,dealer.length);
+ const dw=68,dh=100,dg=8,ds=(720-(dealer.length*dw+(dealer.length-1)*dg))/2;
+ for(let i=0;i<dealer.length;i++)body+=cardSvg(ds+i*(dw+dg),332,dealer[i],i<dealerCount,dw,dh);
+ body+=tx(76,465,done?"RESULTADOS DE LA MESA":"JUGADORES · CARTAS · PUNTOS",19,MUTED,800,"start");
+ if(players.length){
+  const visible=players.slice(0,5),rowH=Math.min(66,260/Math.max(1,visible.length));
+  visible.forEach((p,i)=>{
+   const y=490+i*rowH,active=p.active&&!done;
+   body+='<rect x="62" y="'+(y-17)+'" width="596" height="'+(rowH-3)+'" rx="10" fill="'+(active?"#3b2b32":"#100d18")+'" stroke="'+(active?GOLD:"#49354a")+'" stroke-width="1.5"/>';
+   body+=tx(76,y+4,(p.label||("JUGADOR "+(i+1)))+" · "+(p.bet||0)+" NC",14,active?GOLD:CREAM,800,"start");
+   const cards=p.hand||[],cw=34,ch=48,gap=4,left=365;
+   for(let j=0;j<Math.min(cards.length,5);j++)body+=cardSvg(left+j*(cw+gap),y-12,cards[j],true,cw,ch);
+   if(cards.length>5)body+=tx(left+5*(cw+gap),y+18,"+"+(cards.length-5),13,CREAM,700,"start");
+   const points=p.points??0;
+   body+=tx(640,y+4,String(points)+" pts",14,CREAM,900,"end");
+   if(done)body+=tx(640,y+25,p.outcome||"",12,p.net>0?GOLD:CREAM,800,"end");
+   else if(active)body+=tx(640,y+25,"TU TURNO",11,GOLD,800,"end");
+  });
+  if(players.length>5)body+=tx(360,770,"Y "+(players.length-5)+" JUGADOR(ES) MÁS",13,MUTED,700);
+ }else{
+  const cards=d.hand||[],cw=72,ch=106,gap=8,left=(720-(cards.length*cw+(cards.length-1)*gap))/2;
+  for(let i=0;i<cards.length;i++)body+=cardSvg(left+i*(cw+gap),500,cards[i],true,cw,ch);
+ }
+ body+='<rect x="76" y="790" width="568" height="42" rx="12" fill="#100d18" stroke="#8f6b36" stroke-width="2"/>';
+ body+=tx(360,817,done?(d.result||"PARTIDA TERMINADA").toUpperCase():(d.status||"ESPERANDO JUGADORES").toUpperCase(),17,done&&d.win>0?GOLD:CREAM,900);
+ if(d.summary)body+=tx(360,755,d.summary,15,CREAM,800);
+ return base("BLACKJACK 21",done?"RESULTADO REAL DE LA MESA":"MESA COMPARTIDA · CARTAS REALES",body);
 }
 function chestSvg(f){let open=Math.min(1,Math.max(0,(f-4)/7)),ang=-open*36,coins="";for(let i=0;i<12;i++){let a=i*Math.PI/6,t=f/(FRAMES-1),dist=20+t*170,x=360+Math.cos(a)*dist,y=550+Math.sin(a)*dist-70*t;coins+='<circle cx="'+x+'" cy="'+y+'" r="'+(7+(i%3)*2)+'" fill="url(#gold)" stroke="#fff0ae" opacity="'+Math.min(1,t*2)+'"/>';}let body=coins+'<ellipse cx="360" cy="650" rx="220" ry="35" fill="#000" opacity=".35"/><path d="M180 520Q180 440 250 420H470Q540 440 540 520V650H180Z" fill="#7a3f22" stroke="url(#gold)" stroke-width="12"/><path d="M180 520H540V650H180Z" fill="#a45b2c" stroke="#e5bd6b" stroke-width="5"/><g transform="rotate('+ang+' 360 520)"><path d="M180 520V440Q180 340 280 340H440Q540 340 540 440V520Z" fill="#8b4a25" stroke="url(#gold)" stroke-width="12"/></g>'+tx(360,740,f>=10?"+250 NOVACOINS":"ABRIENDO TU RECOMPENSA…",f>=10?38:23,GOLD,900);return base("COFRE DIARIO",f>=10?"¡RECOMPENSA DESBLOQUEADA!":"UNA SORPRESA TE ESPERA",body);}
 async function encodeFrames(svgs){if(!ffmpegPath)throw new Error("El codificador de video no está disponible en este servidor.");const dir=await mkdtemp(path.join(os.tmpdir(),"nova-casino-"));try{for(let i=0;i<svgs.length;i++){let png=new Resvg(svgs[i],{fitTo:{mode:"width",value:W}}).render().asPng();await writeFile(path.join(dir,"frame-"+String(i).padStart(3,"0")+".png"),png);}const output=path.join(dir,"casino.mp4");await new Promise((resolve,reject)=>{const proc=spawn(ffmpegPath,["-hide_banner","-loglevel","error","-y","-filter_threads","1","-framerate",String(FPS),"-i",path.join(dir,"frame-%03d.png"),"-frames:v",String(svgs.length),"-c:v","libx264","-threads","1","-preset","ultrafast","-tune","animation","-crf","25","-pix_fmt","yuv420p","-movflags","+faststart","-an",output],{stdio:["ignore","ignore","pipe"]});let err="";proc.stderr.on("data",x=>{err+=x.toString().slice(-2000);});proc.on("error",reject);proc.on("close",code=>code===0?resolve():reject(new Error("No se pudo crear el video: "+err.slice(-500))));});let video=await readFile(output);if(video.length>8*1024*1024)throw new Error("La animación supera el límite de envío.");return video;}finally{await rm(dir,{recursive:true,force:true}).catch(()=>{});}}
