@@ -3,7 +3,6 @@ import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 
 const ADMIN_PHONE="525577527789";
-async function sendCasinoCard(chat,sendImage,sendText,card,caption){return sendText(chat,caption)}
 function casinoHeader(title,subtitle=""){
  return "╭━━━━━━━━━━━━━━━━━━╮\n     🎰 *NOVA CASINO*\n╰━━━━━━━━━━━━━━━━━━╯\n\n"+title+(subtitle?"\n"+subtitle:"");
 }
