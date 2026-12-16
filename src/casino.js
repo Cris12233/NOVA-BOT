@@ -88,14 +88,14 @@ export async function handleCasino(chat,phone,raw,sendText,sendGif,sendImage){
  if(cmd==="tragamonedas"||cmd==="slots"){if(!Number.isSafeInteger(bet)||bet<10)return say("🎰 Apuesta mínima 10. Ejemplo: *tragamonedas 100*.");if(bet>p.coins)return say("💸 Saldo insuficiente: "+fmt(p.coins));p.coins-=bet;const s=["🍒","🍋","🍇","🔔","💎","7️⃣"],r=[s[randomInt(6)],s[randomInt(6)],s[randomInt(6)]],same=r[0]===r[1]&&r[1]===r[2],pair=!same&&(r[0]===r[1]||r[0]===r[2]||r[1]===r[2]),mult=same?(r[0]==="7️⃣"?12:r[0]==="💎"?8:5):pair?2:0,win=bet*mult;p.coins+=win;if(win>bet)p.wins++;else p.losses++;await save(d);await sendCasinoAnimation(chat,sendGif,"slots",{symbols:r,win,bet,balance:p.coins},"");return;}
  if(cmd==="ruleta"){
   const sub=a[1];
-  if(sub==="abrir"){if(rouletteTables.has(chat))return say("🎡 Ya hay una ruleta abierta. Apuesta con *ruleta rojo 100* o *ruleta negro 100*.");rouletteTables.set(chat,{bets:{},opened:Date.now()});return say("🎡 *RULETA ABIERTA*\nCada jugador apuesta con *ruleta rojo 100*, *ruleta negro 100* o *ruleta verde 100*.\nCuando estén listos, escribe *ruleta girar*.");}
+  if(sub==="abrir"){if(rouletteTables.has(chat))return say("🎡 Ya hay una ruleta abierta. Apuesta con *ruleta rojo 100* o *ruleta negro 100*.");const table={bets:{},opened:Date.now()};rouletteTables.set(chat,table);await sendCasinoAnimation(chat,sendGif,"roulette",{number:0,color:"verde",phase:"betting",results:[]},"");return;}
   if(sub==="girar"){const table=rouletteTables.get(chat);if(!table)return say("No hay ruleta abierta. Escribe *ruleta abrir*.");const entries=Object.entries(table.bets);if(!entries.length)return say("Todavía nadie ha apostado.");const n=randomInt(37),color=rouletteColor(n),rows=[];for(const [id,b] of entries){const pp=player(d,id),win=b.choice===color?b.amount*(color==="verde"?14:2):0;pp.coins+=win;if(win)pp.wins++;else pp.losses++;rows.push("+"+id+": "+(win?"🏆 +"+fmt(win):"💔 -"+fmt(b.amount))+" NOVACOINS");}await save(d);const results=entries.map(([id,b])=>{const pp=player(d,id),prize=b.choice===color?b.amount*(color==="verde"?14:2):0;return {label:"+"+id,choice:b.choice,bet:b.amount,win:prize,balance:pp.coins};});rouletteTables.delete(chat);await sendCasinoAnimation(chat,sendGif,"roulette",{number:n,color,results},"");return;}
   const choice=sub,amount=Number(a[2]),table=rouletteTables.get(chat);
   if(!["rojo","negro","verde"].includes(choice)||!Number.isSafeInteger(amount)||amount<10)return say("Usa *ruleta abrir* y luego *ruleta rojo 100*, *ruleta negro 100* o *ruleta verde 100*.");
   if(!table)return say("Primero abre la mesa con *ruleta abrir*.");
   if(table.bets[k])return say("Ya apostaste en esta ronda. Espera a que gire la ruleta.");
   if(amount>p.coins)return say("💸 Saldo insuficiente: "+fmt(p.coins));
-  p.coins-=amount;table.bets[k]={choice,amount};await save(d);return;
+  p.coins-=amount;table.bets[k]={choice,amount};await save(d);const current=Object.entries(table.bets).map(([id,b])=>({label:"+"+id,choice:b.choice,bet:b.amount,balance:player(d,id).coins}));await sendCasinoAnimation(chat,sendGif,"roulette",{number:0,color:"verde",phase:"betting",results:current},"");return;
  }
  if(cmd==="blackjack"){
   if(!Number.isSafeInteger(bet)||bet<10)return say("🃏 Usa *blackjack 100* (mínimo 10) para unirte a la mesa compartida.");
