@@ -233,12 +233,20 @@ export async function sendDocument(to, bytes, filename, mimeType, caption) {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
   const target = String(to);
   const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
-  return sock.sendMessage(jid, {
-    document: Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes),
-    mimetype: mimeType || "application/octet-stream",
-    fileName: filename,
-    caption: String(caption || "").slice(0, 900)
-  });
+  const startedAt = Date.now();
+  try {
+    const result = await sock.sendMessage(jid, {
+      document: Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes),
+      mimetype: mimeType || "application/octet-stream",
+      fileName: filename,
+      caption: String(caption || "").slice(0, 900)
+    });
+    console.info("NOVA BOT · envío de documento completado:", { elapsedMs: Date.now() - startedAt, bytes: Buffer.isBuffer(bytes) ? bytes.length : Buffer.byteLength(bytes), filename });
+    return result;
+  } catch (error) {
+    console.error("NOVA BOT · falló el envío de documento:", { elapsedMs: Date.now() - startedAt, filename, message: String(error?.message || error) });
+    throw error;
+  }
 }
 
 
