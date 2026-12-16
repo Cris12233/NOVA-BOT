@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import {
   sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
 } from "./whatsapp.js";
-import { searchSongs, getSongCatalogPage, sendSongAsFile, testMusicGoogleConnection } from "./music.js";
+import { searchSongs, getSongCatalogPage, sendSongAsFile, testMusicGoogleConnection, warmMusicCatalog } from "./music.js";
 import { handleCasino } from "./casino.js";
 import {
   normalizePhone,
@@ -500,6 +500,8 @@ terminal.on("line", async (line) => {
 app.listen(port, "0.0.0.0", () => {
   console.log("NOVA BOT escuchando en el puerto " + port);
   showTerminalHelp();
+  // Cargar el catálogo mientras WhatsApp termina de reconectar, sin bloquear el servidor.
+  warmMusicCatalog().catch(() => {});
   resumeWhatsApp().then(() => console.log("Revisando sesión guardada de WhatsApp…"))
     .catch((error) => console.log("WhatsApp aún no vinculado:", error.message));
 });
