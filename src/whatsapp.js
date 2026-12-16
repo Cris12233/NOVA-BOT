@@ -14,6 +14,7 @@ let starting = false;
 let pairingRequested = false;
 let currentMode = null;
 let messageHandler = null;
+const processStartedAt = Date.now();
 
 export function setMessageHandler(handler) { messageHandler = handler; }
 
@@ -24,7 +25,10 @@ function isRecognizedCommand(value) {
 }
 
 export async function resumeWhatsApp() {
+  const startedAt = Date.now();
+  console.info("NOVA BOT · revisando sesión guardada de WhatsApp…");
   const { state } = await useMultiFileAuthState(authDir);
+  console.info("NOVA BOT · sesión revisada:", { elapsedMs: Date.now() - startedAt, registered: Boolean(state.creds.registered) });
   if (state.creds.registered) return startWhatsApp("qr");
   return getWhatsAppStatus();
 }
@@ -53,6 +57,8 @@ export async function startWhatsApp(mode = "qr", phone = "") {
   }
 
   starting = true;
+  const connectionStartedAt = Date.now();
+  console.info("NOVA BOT · iniciando conexión WhatsApp:", { mode, secondsSinceProcessStart: Math.round((connectionStartedAt - processStartedAt) / 1000) });
   currentMode = mode;
   pairingCode = null;
   qrValue = null;
@@ -70,7 +76,9 @@ export async function startWhatsApp(mode = "qr", phone = "") {
       }
       await rm(authDir, { recursive: true, force: true });
     }
+    const authStartedAt = Date.now();
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
+    console.info("NOVA BOT · credenciales listas:", { elapsedMs: Date.now() - authStartedAt, registered: Boolean(state.creds.registered) });
     sock = makeWASocket({
       auth: state,
       logger: pino({ level: "silent" }),
@@ -80,6 +88,7 @@ export async function startWhatsApp(mode = "qr", phone = "") {
     });
 
     const activeSocket = sock;
+    console.info("NOVA BOT · socket WhatsApp creado:", { elapsedMs: Date.now() - connectionStartedAt });
     sock.ev.on("creds.update", saveCreds);
 
     sock.ev.on("connection.update", async (update) => {
@@ -116,12 +125,15 @@ export async function startWhatsApp(mode = "qr", phone = "") {
           console.error("Error al solicitar código de WhatsApp:", lastError);
         }
       }
+      if (update.connection === "connecting") {
+        console.info("NOVA BOT · WhatsApp está negociando conexión:", { elapsedMs: Date.now() - connectionStartedAt });
+      }
       if (update.connection === "open") {
         connectionState = "connected";
         qrValue = null;
         pairingCode = null;
         lastError = null;
-        console.log("NOVA BOT conectado a WhatsApp.");
+        console.log("NOVA BOT conectado a WhatsApp.", { connectionElapsedMs: Date.now() - connectionStartedAt, processElapsedMs: Date.now() - processStartedAt });
       }
       if (update.connection === "close") {
         const disconnectError = update.lastDisconnect?.error;
@@ -131,7 +143,7 @@ export async function startWhatsApp(mode = "qr", phone = "") {
         qrValue = null;
         pairingCode = null;
         lastError = `Cierre de WhatsApp · código: ${statusCode ?? "desconocido"} · motivo: ${errorMessage}`;
-        console.error("NOVA BOT · DETALLE DEL CIERRE:", {
+        console.error("NOVA BOT · DETALLE DEL CIERRE:", { elapsedMs: Date.now() - connectionStartedAt,
           statusCode: statusCode ?? null,
           message: errorMessage,
           data: disconnectError?.data ?? null,
