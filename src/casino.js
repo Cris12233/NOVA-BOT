@@ -38,6 +38,11 @@ const hand=h=>h.map(c=>c.v+c.s).join("  ");
 const rouletteColor=n=>n===0?"verde":new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]).has(n)?"rojo":"negro";
 function currentTurn(table){return table.order.find(id=>!table.players[id].done);}
 
+async function sendCasinoAnimation(chat,sendGif,type,data,label=""){
+ if(typeof sendGif!=="function"){console.error("NOVA CASINO · no hay función para enviar GIF");return false;}
+ try{const video=await renderInWorker(type,data);await sendGif(chat,video,label);return true;}
+ catch(error){console.error("NOVA CASINO · animación "+type+" fallida:",error?.message||error);return false;}
+}
 async function sendBlackjackGif(chat,sendGif,data,label){
  if(typeof sendGif!=="function")return;
  try{const video=await renderInWorker("blackjack",data);await sendGif(chat,video,label);}
@@ -79,18 +84,18 @@ export async function handleCasino(chat,phone,raw,sendText,sendGif,sendImage){
   recipient.coins+=cmd==="dar"?amount:-amount;await save(d);
   return say((cmd==="dar"?"🎁":"➖")+" Se "+(cmd==="dar"?"entregaron ":"retiraron ")+fmt(amount)+" NOVACOINS "+(cmd==="dar"?"a ":"de ")+"+"+target+".\nSaldo actual: *"+fmt(recipient.coins)+"*.");
  }
- if(cmd==="diario"){const left=86400000-(Date.now()-p.daily);if(left>0)return say("🎁 Ya reclamaste tu premio. Vuelve en "+Math.floor(left/3600000)+" h "+Math.ceil(left%3600000/60000)+" min.");p.coins+=250;p.daily=Date.now();await save(d);animateCasino(chat,sendGif,"chest",{},"🎁 COFRE ABIERTO · +250 NOVACOINS");return sendCasinoCard(chat,sendImage,sendText,{},"🎁✨ *¡PREMIO DIARIO!*\nSaldo: *"+fmt(p.coins)+" NOVACOINS*");}
- if(cmd==="tragamonedas"||cmd==="slots"){if(!Number.isSafeInteger(bet)||bet<10)return say("🎰 Apuesta mínima 10. Ejemplo: *tragamonedas 100*.");if(bet>p.coins)return say("💸 Saldo insuficiente: "+fmt(p.coins));p.coins-=bet;const s=["🍒","🍋","🍇","🔔","💎","7️⃣"],r=[s[randomInt(6)],s[randomInt(6)],s[randomInt(6)]],same=r[0]===r[1]&&r[1]===r[2],pair=!same&&(r[0]===r[1]||r[0]===r[2]||r[1]===r[2]),mult=same?(r[0]==="7️⃣"?12:r[0]==="💎"?8:5):pair?2:0,win=bet*mult;p.coins+=win;if(win>bet)p.wins++;else p.losses++;await save(d);animateCasino(chat,sendGif,"slots",{symbols:r,win,bet},"🎰 NOVA SLOTS · "+r.join(" "));return sendCasinoCard(chat,sendImage,sendText,{},"🎰 *NOVA SLOTS*\n"+(same?"💥 *¡JACKPOT!*":pair?"✨ ¡Dos iguales!":"😵 Sin premio.")+"\n"+(win?"🏆 Premio: +"+fmt(win)+" NOVACOINS":"📉 Perdiste "+fmt(bet))+"\n💳 Saldo: *"+fmt(p.coins)+"*");}
+ if(cmd==="diario"){const left=86400000-(Date.now()-p.daily);if(left>0)return say("🎁 Ya reclamaste tu premio. Vuelve en "+Math.floor(left/3600000)+" h "+Math.ceil(left%3600000/60000)+" min.");p.coins+=250;p.daily=Date.now();await save(d);await sendCasinoAnimation(chat,sendGif,"chest",{reward:250,balance:p.coins},"");return;}
+ if(cmd==="tragamonedas"||cmd==="slots"){if(!Number.isSafeInteger(bet)||bet<10)return say("🎰 Apuesta mínima 10. Ejemplo: *tragamonedas 100*.");if(bet>p.coins)return say("💸 Saldo insuficiente: "+fmt(p.coins));p.coins-=bet;const s=["🍒","🍋","🍇","🔔","💎","7️⃣"],r=[s[randomInt(6)],s[randomInt(6)],s[randomInt(6)]],same=r[0]===r[1]&&r[1]===r[2],pair=!same&&(r[0]===r[1]||r[0]===r[2]||r[1]===r[2]),mult=same?(r[0]==="7️⃣"?12:r[0]==="💎"?8:5):pair?2:0,win=bet*mult;p.coins+=win;if(win>bet)p.wins++;else p.losses++;await save(d);await sendCasinoAnimation(chat,sendGif,"slots",{symbols:r,win,bet,balance:p.coins},"");return;}
  if(cmd==="ruleta"){
   const sub=a[1];
   if(sub==="abrir"){if(rouletteTables.has(chat))return say("🎡 Ya hay una ruleta abierta. Apuesta con *ruleta rojo 100* o *ruleta negro 100*.");rouletteTables.set(chat,{bets:{},opened:Date.now()});return say("🎡 *RULETA ABIERTA*\nCada jugador apuesta con *ruleta rojo 100*, *ruleta negro 100* o *ruleta verde 100*.\nCuando estén listos, escribe *ruleta girar*.");}
-  if(sub==="girar"){const table=rouletteTables.get(chat);if(!table)return say("No hay ruleta abierta. Escribe *ruleta abrir*.");const entries=Object.entries(table.bets);if(!entries.length)return say("Todavía nadie ha apostado.");const n=randomInt(37),color=rouletteColor(n),rows=[];for(const [id,b] of entries){const pp=player(d,id),win=b.choice===color?b.amount*(color==="verde"?14:2):0;pp.coins+=win;if(win)pp.wins++;else pp.losses++;rows.push("+"+id+": "+(win?"🏆 +"+fmt(win):"💔 -"+fmt(b.amount))+" NOVACOINS");}await save(d);rouletteTables.delete(chat);animateCasino(chat,sendGif,"roulette",{number:n,color,win:0,bet:0},"🎡 RULETA · "+n+" "+color.toUpperCase());return say("🎡 *LA RULETA CAYÓ EN "+n+" · "+color.toUpperCase()+"*\n\n"+rows.join("\n")+"\n\nMesa cerrada. Escribe *ruleta abrir* para otra ronda.");}
+  if(sub==="girar"){const table=rouletteTables.get(chat);if(!table)return say("No hay ruleta abierta. Escribe *ruleta abrir*.");const entries=Object.entries(table.bets);if(!entries.length)return say("Todavía nadie ha apostado.");const n=randomInt(37),color=rouletteColor(n),rows=[];for(const [id,b] of entries){const pp=player(d,id),win=b.choice===color?b.amount*(color==="verde"?14:2):0;pp.coins+=win;if(win)pp.wins++;else pp.losses++;rows.push("+"+id+": "+(win?"🏆 +"+fmt(win):"💔 -"+fmt(b.amount))+" NOVACOINS");}await save(d);const results=entries.map(([id,b])=>{const pp=player(d,id),prize=b.choice===color?b.amount*(color==="verde"?14:2):0;return {label:"+"+id,choice:b.choice,bet:b.amount,win:prize,balance:pp.coins};});rouletteTables.delete(chat);await sendCasinoAnimation(chat,sendGif,"roulette",{number:n,color,results},"");return;}
   const choice=sub,amount=Number(a[2]),table=rouletteTables.get(chat);
   if(!["rojo","negro","verde"].includes(choice)||!Number.isSafeInteger(amount)||amount<10)return say("Usa *ruleta abrir* y luego *ruleta rojo 100*, *ruleta negro 100* o *ruleta verde 100*.");
   if(!table)return say("Primero abre la mesa con *ruleta abrir*.");
   if(table.bets[k])return say("Ya apostaste en esta ronda. Espera a que gire la ruleta.");
   if(amount>p.coins)return say("💸 Saldo insuficiente: "+fmt(p.coins));
-  p.coins-=amount;table.bets[k]={choice,amount};await save(d);return say("✅ Apuesta registrada: *"+choice+" · "+fmt(amount)+" NOVACOINS*.\nEsperando a los demás. El administrador puede escribir *ruleta girar* cuando estén listos.");
+  p.coins-=amount;table.bets[k]={choice,amount};await save(d);return;
  }
  if(cmd==="blackjack"){
   if(!Number.isSafeInteger(bet)||bet<10)return say("🃏 Usa *blackjack 100* (mínimo 10) para unirte a la mesa compartida.");
