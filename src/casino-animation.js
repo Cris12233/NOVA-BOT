@@ -26,14 +26,20 @@ function rouletteSvg(d,f){
  let step=360/37,idx=order.indexOf(d.number),targetRotation=-(idx*step+step/2)-720,rot=f>=10?targetRotation:targetRotation*(f/16),ball=polar(360,460,198,f>=10?0:f*43),wedges="";
  for(let i=0;i<37;i++){let n=order[i],a=i*step,p=polar(360,460,150,a+step/2),color=n===0?"#16845b":reds.has(n)?"#a52c3a":"#171923";wedges+='<path d="'+sector(360,460,190,a,a+step)+'" fill="'+color+'" stroke="#e5bd6b" stroke-width="2"/>'+tx(p[0],p[1]+5,n,12,"#fff3d2",700);}
  let body='<circle cx="360" cy="460" r="207" fill="#9b7137" stroke="'+GOLD+'" stroke-width="8"/><g transform="rotate('+rot+' 360 460)">'+wedges+'<circle cx="360" cy="460" r="55" fill="url(#gold)" stroke="#fff0ae" stroke-width="5"/><circle cx="360" cy="460" r="35" fill="#21152a"/></g><path d="M360 244l-17 36h34z" fill="#fff0ae" stroke="#6c4b21" stroke-width="4"/><circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="10" fill="#fff7d6" stroke="#8d672f" stroke-width="4"/>';
- if(f>=10){
+ if(d.phase==="betting"){
+  body+='<rect x="38" y="680" width="644" height="138" rx="16" fill="#100d18" stroke="url(#gold)" stroke-width="3"/>'+tx(360,714,"APUESTAS ABIERTAS",25,GOLD,900);
+  const results=d.results||[];
+  if(!results.length)body+=tx(360,770,"ESPERANDO A LOS JUGADORES",17,CREAM,700);
+  results.slice(0,4).forEach((r,i)=>{const y=746+i*20;body+=tx(65,y,(r.label||"JUGADOR")+" · "+String(r.choice||"").toUpperCase()+" · "+money(r.bet),12,CREAM,700,"start");body+=tx(655,y,"SALDO "+money(r.balance),12,MUTED,700,"end");});
+  if(results.length>4)body+=tx(360,812,"Y "+(results.length-4)+" JUGADORES MÁS",12,MUTED,700);
+ }else if(f>=10){
   const colorFill=d.color==="rojo"?"#ef8585":d.color==="negro"?"#d8d8e4":"#62d6a0";
   body+='<rect x="38" y="680" width="644" height="138" rx="16" fill="#100d18" stroke="url(#gold)" stroke-width="3"/>'+tx(360,714,d.number+" · "+String(d.color).toUpperCase(),27,colorFill,900);
   const results=d.results||[];
   results.slice(0,4).forEach((r,i)=>{const y=746+i*20;body+=tx(65,y,(r.label||"JUGADOR")+" · "+String(r.choice||"").toUpperCase()+" · "+money(r.bet)+" APUESTA",12,CREAM,700,"start");body+=tx(655,y,(r.win>0?"GANÓ +"+money(r.win):"PERDIÓ")+" · SALDO "+money(r.balance),12,r.win>0?GOLD:CREAM,800,"end");});
   if(results.length>4)body+=tx(360,812,"Y "+(results.length-4)+" JUGADORES MÁS",12,MUTED,700);
  }else body+=tx(360,790,"LA BOLA SIGUE GIRANDO…",22,MUTED,700);
- return base("RULETA EUROPEA",f>=10?"RESULTADO DE TODAS LAS APUESTAS":"LA BOLA ESTÁ GIRANDO",body);
+ return base("RULETA EUROPEA",d.phase==="betting"?"MESA ABIERTA · RECIBIENDO APUESTAS":f>=10?"RESULTADO DE TODAS LAS APUESTAS":"LA BOLA ESTÁ GIRANDO",body);
 }
 function suitArt(s,x,y,size=1){
  const fill=["♥️","♦️"].includes(s)?"#bd3447":"#171923";
