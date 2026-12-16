@@ -51,11 +51,11 @@ function blackjackSvg(d,f){
    body+='<rect x="62" y="'+(y-17)+'" width="596" height="'+(rowH-3)+'" rx="10" fill="'+(active?"#3b2b32":"#100d18")+'" stroke="'+(active?GOLD:"#49354a")+'" stroke-width="1.5"/>';
    body+=tx(76,y+4,(p.label||("JUGADOR "+(i+1)))+" · "+(p.bet||0)+" NC",14,active?GOLD:CREAM,800,"start");
    const cards=p.hand||[],cw=34,ch=48,gap=4,left=365;
-   for(let j=0;j<Math.min(cards.length,5);j++)body+=cardSvg(left+j*(cw+gap),y-12,cards[j],true,cw,ch);
+   for(let j=0;j<Math.min(cards.length,5);j++)body+=cardSvg(left+j*(cw+gap),y-12,cards[j],!!p.reveal,cw,ch);
    if(cards.length>5)body+=tx(left+5*(cw+gap),y+18,"+"+(cards.length-5),13,CREAM,700,"start");
    const points=p.points??0;
-   body+=tx(640,y+4,String(points)+" pts",14,CREAM,900,"end");
-   if(done)body+=tx(640,y+25,p.outcome||"",12,p.net>0?GOLD:CREAM,800,"end");
+   body+=tx(640,y+4,p.reveal?String(points)+" pts":"?? pts",14,CREAM,900,"end");
+   if(done)body+=tx(640,y+25,(p.outcome||"")+" · "+(p.net>0?"+"+p.net:p.net)+" · SALDO "+(p.balance??0),11,p.net>0?GOLD:CREAM,800,"end");
    else if(active)body+=tx(640,y+25,"TU TURNO",11,GOLD,800,"end");
   });
   if(players.length>5)body+=tx(360,770,"Y "+(players.length-5)+" JUGADOR(ES) MÁS",13,MUTED,700);
