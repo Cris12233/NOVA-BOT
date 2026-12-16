@@ -37,17 +37,33 @@ function value(h){let n=0,a=0;for(const c of h){if(c.v==="A"){n+=11;a++;}else n+
 const hand=h=>h.map(c=>c.v+c.s).join("  ");
 const rouletteColor=n=>n===0?"verde":new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]).has(n)?"rojo":"negro";
 function currentTurn(table){return table.order.find(id=>!table.players[id].done);}
+
+async function sendBlackjackGif(chat,sendGif,data,label){
+ if(typeof sendGif!=="function")return;
+ try{const video=await renderInWorker("blackjack",data);await sendGif(chat,video,label);}
+ catch(error){console.error("NOVA CASINO · GIF blackjack fallido:",error?.message||error);}
+}
+function blackjackView(table,d,active=null,completed=false,result=""){
+ const dealer=table.dealer||[];
+ const dealerValue=dealer.length?value(dealer):0;
+ const players=Object.entries(table.players).map(([id,g],i)=>{
+  const pp=player(d,id),x=value(g.hand),won=completed&&x<=21&&(dealerValue>21||x>dealerValue),draw=completed&&x<=21&&x===dealerValue;
+  const prize=completed?(won?g.bet*2:draw?g.bet:0):0;
+  return {label:"JUGADOR "+(i+1)+" · +"+id,hand:g.hand,bet:g.bet,points:x,active:id===active,reveal:!!table.started,outcome:completed?(won?"GANÓ":draw?"EMPATE":"PERDIÓ"):"",net:completed?prize-g.bet:0,balance:pp.coins};
+ });
+ return {dealer,players,completed,status:completed?"RESULTADO FINAL":active?"TURNO DE "+active:"ESPERANDO JUGADORES",result,summary:completed?"CRUPIER "+dealerValue+" PUNTOS":""};
+}
 async function settleBlackjack(chat,table,d,sendText,sendGif){
  while(value(table.dealer)<17)table.dealer.push(card());
- const y=value(table.dealer),rows=[];
+ const y=value(table.dealer);
  for(const [id,g] of Object.entries(table.players)){
   const p=player(d,id),x=value(g.hand),won=x<=21&&(y>21||x>y),draw=x<=21&&x===y,prize=won?g.bet*2:draw?g.bet:0;
   p.coins+=prize;if(won)p.wins++;else if(!draw)p.losses++;
-  rows.push("👤 +"+id+"\n"+hand(g.hand)+" = "+x+" · "+(won?"🏆 +"+fmt(prize-g.bet):draw?"🤝 empate":"💔 -"+fmt(g.bet)));
  }
  await save(d);blackjackTables.delete(chat);
- animateCasino(chat,sendGif,"blackjack",{hand:[],dealer:table.dealer,playerValue:0,dealerValue:y,bet:0,completed:true,win:0,result:"CRUPIER"});
- return sendText(chat,"🃏 *MESA BLACKJACK · RESULTADO*\nCrupier: "+hand(table.dealer)+" = *"+y+"*\n\n"+rows.join("\n\n")+"\n\nLa mesa terminó. Para otra ronda: *blackjack 100*.");
+ const view=blackjackView(table,d,null,true,"RESULTADO FINAL");
+ await sendBlackjackGif(chat,sendGif,view,"🃏 NOVA BLACKJACK · RESULTADO COMPLETO");
+ return;
 }
 export async function handleCasino(chat,phone,raw,sendText,sendGif,sendImage){
  const t=String(raw).trim().toLowerCase(),a=t.split(/\s+/),cmd=a[0],k=key(phone),d=await db(),isNewPlayer=!d.players[k],p=player(d,k),say=m=>sendText(chat,m),bet=Number(a[1]);
@@ -81,26 +97,27 @@ export async function handleCasino(chat,phone,raw,sendText,sendGif,sendImage){
   if(blackjackTables.get(chat)?.started)return say("La mesa ya comenzó. Espera a que termine para unirte a la siguiente ronda.");
   if(blackjackTables.get(chat)?.players[k])return say("Ya estás inscrito en esta mesa.");
   if(bet>p.coins)return say("💸 Saldo insuficiente.");
-  let table=blackjackTables.get(chat);if(!table){table={players:{},order:[],started:false};blackjackTables.set(chat,table);}
+  let table=blackjackTables.get(chat);if(!table){table={players:{},order:[],started:false,dealer:[]};blackjackTables.set(chat,table);}
   p.coins-=bet;table.players[k]={bet,hand:[card(),card()],done:false};table.order.push(k);await save(d);
-  return say("🃏 *TE UNISTE A LA MESA BLACKJACK*\nJugador: +"+k+"\nApuesta: "+fmt(bet)+" NOVACOINS\nCartas: "+hand(table.players[k].hand)+" = *"+value(table.players[k].hand)+"*\nJugadores inscritos: "+table.order.length+"\n\nCuando todos entren, escribe *iniciar*.");
+  await sendBlackjackGif(chat,sendGif,blackjackView(table,d,null,false),"🃏 NOVA BLACKJACK · JUGADOR INSCRITO");
+  return;
  }
  if(cmd==="iniciar"){
   const table=blackjackTables.get(chat);if(!table||!Object.keys(table.players).length)return say("No hay jugadores inscritos. Únete con *blackjack 100*.");
   if(table.started)return say("La mesa ya está en juego.");
-  table.started=true;table.dealer=[card(),card()];table.turn=0;
+  table.started=true;table.dealer=[card(),card()];
   const active=currentTurn(table);
-  animateCasino(chat,sendGif,"blackjack",{hand:table.players[active].hand,dealer:table.dealer,playerValue:value(table.players[active].hand),dealerValue:value([table.dealer[0]]),bet:table.players[active].bet,completed:false},"🃏 BLACKJACK · MESA ABIERTA");
-  return say("🃏 *¡MESA BLACKJACK INICIADA!*\nCrupier muestra: "+hand([table.dealer[0]])+" · 🂠\nTurno de +"+active+" ("+value(table.players[active].hand)+" puntos).\nEse jugador escribe *pedir* o *plantarme*.");
+  await sendBlackjackGif(chat,sendGif,blackjackView(table,d,active,false),"🃏 NOVA BLACKJACK · MESA INICIADA");
+  return;
  }
  if(cmd==="pedir"||cmd==="plantarme"){
   const table=blackjackTables.get(chat);if(!table||!table.started)return say("No hay una mesa activa. Únete con *blackjack 100*.");
   const g=table.players[k];if(!g)return say("No estás inscrito en esta mesa.");
   const active=currentTurn(table);if(active!==k)return say("Espera tu turno. Ahora juega +"+active+".");
-  if(cmd==="pedir"){g.hand.push(card());const v=value(g.hand);if(v>21)g.done=true;else{animateCasino(chat,sendGif,"blackjack",{hand:g.hand,dealer:table.dealer,playerValue:v,dealerValue:value([table.dealer[0]]),bet:g.bet,completed:false},"🃏 BLACKJACK · NUEVA CARTA");return say("🃏 +"+k+": "+hand(g.hand)+" = *"+v+"*.\nEscribe *pedir* o *plantarme*.");}}
+  if(cmd==="pedir"){g.hand.push(card());const v=value(g.hand);if(v<=21){await sendBlackjackGif(chat,sendGif,blackjackView(table,d,k,false),"🃏 NOVA BLACKJACK · CARTA NUEVA");return;}g.done=true;}
   else g.done=true;
   const next=currentTurn(table);
-  if(next){animateCasino(chat,sendGif,"blackjack",{hand:table.players[next].hand,dealer:table.dealer,playerValue:value(table.players[next].hand),dealerValue:value([table.dealer[0]]),bet:table.players[next].bet,completed:false},"🃏 BLACKJACK · SIGUIENTE TURNO");return say((value(g.hand)>21?"💥 Te pasaste de 21. ":"✅ Turno terminado. ")+"Ahora juega +"+next+".");}
+  if(next){await sendBlackjackGif(chat,sendGif,blackjackView(table,d,next,false),"🃏 NOVA BLACKJACK · SIGUIENTE TURNO");return;}
   return settleBlackjack(chat,table,d,sendText,sendGif);
  }
  return null;
