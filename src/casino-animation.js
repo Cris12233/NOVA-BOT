@@ -5,7 +5,9 @@ import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 const W=480,FRAMES=30,FPS=20,GOLD="#f4ca70",CREAM="#fff3d2",MUTED="#b5a58a";
-const FINAL_FRAME=FRAMES-4;\nconst easeOut=t=>1-Math.pow(1-t,3);\nconst esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
+const FINAL_FRAME=FRAMES-4;
+const easeOut=t=>1-Math.pow(1-t,3);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
 const money=n=>Number(n||0).toLocaleString("es-MX");
 const tx=(x,y,v,size=28,fill=CREAM,weight=700,anchor="middle")=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-family="Arial,sans-serif" font-size="'+size+'" font-weight="'+weight+'" text-anchor="'+anchor+'">'+esc(v)+'</text>';
 function base(title,subtitle,body){return '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="900" viewBox="0 0 720 900"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#191126"/><stop offset=".55" stop-color="#090a13"/><stop offset="1" stop-color="#21152a"/></linearGradient><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0ae"/><stop offset=".5" stop-color="#dcae4f"/><stop offset="1" stop-color="#8b5a20"/></linearGradient><linearGradient id="panel" x2="0" y2="1"><stop stop-color="#30213a"/><stop offset="1" stop-color="#110f1b"/></linearGradient></defs><rect width="720" height="900" fill="url(#bg)"/><circle cx="360" cy="440" r="330" fill="#b88a42" opacity=".08"/><rect x="28" y="38" width="664" height="824" rx="28" fill="none" stroke="#8f6b36" stroke-width="2"/>'+tx(360,112,"NOVA",58,GOLD,900)+tx(360,151,"L U X U R Y   C A S I N O",17,MUTED,700)+'<path d="M120 181H600" stroke="url(#gold)" stroke-width="2"/>'+tx(360,235,title,38,CREAM,900)+tx(360,275,subtitle,18,MUTED,600)+body+'<path d="M150 820H570" stroke="#8f6b36" opacity=".6"/>'+tx(360,852,"NOVA CASINO · MONEDAS VIRTUALES",15,MUTED,600)+'</svg>';}
