@@ -17,6 +17,13 @@ let messageHandler = null;
 
 export function setMessageHandler(handler) { messageHandler = handler; }
 
+function isRecognizedCommand(value) {
+  const text=String(value||"").trim().toLowerCase();
+  if(!text)return false;
+  return /^(?:ayuda|help|menu|menú|acceso|casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta(?:\s+(?:abrir|girar|rojo(?:\s+\d+)?|negro(?:\s+\d+)?|verde(?:\s+\d+)?))?|blackjack(?:\s+\d+)?|pedir|plantarme|iniciar|dar\s+fichas\s+[+0-9 ()-]+\s+\d+|quitar\s+fichas\s+[+0-9 ()-]+\s+\d+|lista(?:\s+\d+)?|siguiente|anterior|pagina\s+\d+|buscar\s+\S[\s\S]*|enviar\s+\d+|solicitudes|usuarios|botkeep(?:\s+detalles)?|aprobar\s+[+0-9 ()-]+|revocar\s+[+0-9 ()-]+|estado\s+[+0-9 ()-]+)$/i.test(text);
+}
+
+
 export async function resumeWhatsApp() {
   const { state } = await useMultiFileAuthState(authDir);
   if (state.creds.registered) return startWhatsApp("qr");
@@ -176,6 +183,7 @@ export async function startWhatsApp(mode = "qr", phone = "") {
           console.info("NOVA BOT · mensaje ignorado (sin texto o remitente válido).");
           continue;
         }
+        if (!isRecognizedCommand(text)) continue;
         console.info("NOVA BOT · mensaje recibido:", { chat: isGroup ? "grupo" : "privado", text: String(text).slice(0, 100) });
         try {
           await messageHandler(chat, text, senderPhone);
