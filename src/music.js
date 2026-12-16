@@ -161,8 +161,14 @@ async function listDriveFiles(token) {
 }
 
 async function buildDriveCatalog() {
+  const startedAt = Date.now();
+  console.info("[NOVA MUSIC] Actualizando catálogo desde Google Drive.");
+  const authStartedAt = Date.now();
   const token = await getGoogleAccessToken();
+  console.info("[NOVA MUSIC] Acceso para catálogo listo.", { elapsedMs: Date.now() - authStartedAt });
+  const listStartedAt = Date.now();
   const files = await listDriveFiles(token);
+  console.info("[NOVA MUSIC] Catálogo leído desde Drive.", { files: files.length, elapsedMs: Date.now() - listStartedAt, totalElapsedMs: Date.now() - startedAt });
   // No descargar cada audio para leer sus etiquetas al construir el catálogo.
   // El catálogo se arma con los datos ligeros de Drive y el nombre del archivo,
   // evitando cientos de descargas que bloquean "lista" y "buscar".
