@@ -175,16 +175,45 @@ async function buildDriveCatalog() {
   return files.map(file => fallbackSongFromFile(file));
 }
 
-async function getDriveCatalog() {
-  if (cachedDriveCatalog.length && Date.now() - catalogScannedAt < CATALOG_CACHE_MS) return cachedDriveCatalog;
+function refreshDriveCatalog() {
   if (!catalogRefreshPromise) {
     catalogRefreshPromise = buildDriveCatalog().then(songs => {
       cachedDriveCatalog = songs;
       catalogScannedAt = Date.now();
+      console.info("[NOVA MUSIC] Catálogo actualizado en memoria.", { files: songs.length });
       return songs;
+    }).catch(error => {
+      console.error("[NOVA MUSIC] No se pudo actualizar el catálogo:", String(error?.message || error));
+      throw error;
     }).finally(() => { catalogRefreshPromise = null; });
   }
   return catalogRefreshPromise;
+}
+
+async function getDriveCatalog() {
+  const hasCache = cachedDriveCatalog.length > 0;
+  const isFresh = hasCache && Date.now() - catalogScannedAt < CATALOG_CACHE_MS;
+  if (isFresh) return cachedDriveCatalog;
+
+  // Si ya hay catálogo, nunca hacemos esperar al usuario por una actualización:
+  // devolvemos la copia disponible y renovamos en segundo plano.
+  if (hasCache) {
+    refreshDriveCatalog().catch(() => {});
+    return cachedDriveCatalog;
+  }
+  return refreshDriveCatalog();
+}
+
+// Precarga opcional al arrancar. No bloquea el inicio de WhatsApp ni el servidor.
+export async function warmMusicCatalog() {
+  if (!GOOGLE_FOLDER_ID) return;
+  const startedAt = Date.now();
+  try {
+    const songs = await getDriveCatalog();
+    console.info("[NOVA MUSIC] Precarga del catálogo lista.", { files: songs.length, elapsedMs: Date.now() - startedAt });
+  } catch (error) {
+    console.error("[NOVA MUSIC] La precarga falló; se intentará de nuevo al buscar:", String(error?.message || error));
+  }
 }
 
 function normalizeSearchText(value) {
@@ -269,7 +298,7 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
       const downloadStartedAt = Date.now();
       driveMediaUrl = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(song.driveFileId) + "?alt=media";
       response = await fetch(driveMediaUrl, {
-        headers: { Authorization: "Bearer " + token, Range: "bytes=0-2097151" },
+        headers: { Authorization: "Bearer " + token, Range: "bytes=0-1048575" },
         signal: AbortSignal.timeout(300000)
       });
       console.log("[NOVA MUSIC] Google Drive respondió a la solicitud inicial.", { httpStatus: response.status, elapsedMs: Date.now() - downloadStartedAt, contentRange: response.headers.get("content-range"), declaredBytes: Number(response.headers.get("content-length") || song.size || 0) || null });
@@ -305,12 +334,14 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
         await response.body.cancel().catch(() => {});
         throw new Error("El tamaño anunciado por Google Drive no es válido o supera el límite.");
       }
+      const firstBodyStartedAt = Date.now();
       const firstChunk = Buffer.from(await response.arrayBuffer());
+      console.info("[NOVA MUSIC] Primer bloque recibido.", { bytes: firstChunk.length, elapsedMs: Date.now() - firstBodyStartedAt, totalBytes });
       const firstEnd = Number(rangeMatch[2]);
       if (firstChunk.length !== firstEnd + 1) throw new Error("Google Drive entregó incompleto el primer bloque de audio.");
       audioChunks.push(firstChunk);
       receivedBytes = firstChunk.length;
-      const chunkSize = 2 * 1024 * 1024;
+      const chunkSize = 1024 * 1024;
       const ranges = [];
       for (let offset = receivedBytes; offset < totalBytes; offset += chunkSize) {
         ranges.push({ start: offset, end: Math.min(offset + chunkSize - 1, totalBytes - 1) });
@@ -321,6 +352,7 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
           const index = nextRange++;
           if (index >= ranges.length) return;
           const part = ranges[index];
+          const partStartedAt = Date.now();
           const partResponse = await fetch(driveMediaUrl, {
             headers: { Authorization: "Bearer " + token, Range: `bytes=${part.start}-${part.end}` },
             signal: AbortSignal.timeout(300000)
@@ -335,6 +367,7 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
             throw new Error("Google Drive devolvió un rango de audio inesperado.");
           }
           const partBytes = Buffer.from(await partResponse.arrayBuffer());
+          console.info("[NOVA MUSIC] Bloque adicional recibido.", { range: `${part.start}-${part.end}`, bytes: partBytes.length, elapsedMs: Date.now() - partStartedAt });
           if (partBytes.length !== part.end - part.start + 1) {
             throw new Error("Google Drive entregó incompleto un bloque de audio.");
           }
