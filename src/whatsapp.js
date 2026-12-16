@@ -20,9 +20,8 @@ export function setMessageHandler(handler) { messageHandler = handler; }
 function isRecognizedCommand(value) {
   const text=String(value||"").trim().toLowerCase();
   if(!text)return false;
-  return /^(?:ayuda|help|menu|menú|acceso|casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta(?:\s+(?:abrir|girar|rojo(?:\s+\d+)?|negro(?:\s+\d+)?|verde(?:\s+\d+)?))?|blackjack(?:\s+\d+)?|pedir|plantarme|iniciar|dar\s+fichas\s+[+0-9 ()-]+\s+\d+|quitar\s+fichas\s+[+0-9 ()-]+\s+\d+|lista(?:\s+\d+)?|siguiente|anterior|pagina\s+\d+|buscar\s+\S[\s\S]*|enviar\s+\d+|solicitudes|usuarios|botkeep(?:\s+detalles)?|aprobar\s+[+0-9 ()-]+|revocar\s+[+0-9 ()-]+|estado\s+[+0-9 ()-]+)$/i.test(text);
+  return /^(?:ayuda|help|menu|menú|acceso|casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta(?:\s+(?:abrir|girar|rojo(?:\s+\d+)?|negro(?:\s+\d+)?|verde(?:\s+\d+)?))?|blackjack(?:\s+\d+)?|pedir|plantarme|iniciar|dar\s+fichas\s+[+0-9 ()-]+\s+\d+|quitar\s+fichas\s+[+0-9 ()-]+\s+\d+|lista(?:\s+\d+)?|siguiente|anterior|pagina\s+\d+|buscar(?:\s+[\s\S]+)?|enviar\s+\d+|solicitudes|usuarios|botkeep(?:\s+detalles)?|aprobar\s+[+0-9 ()-]+|revocar\s+[+0-9 ()-]+|estado\s+[+0-9 ()-]+)$/i.test(text);
 }
-
 
 export async function resumeWhatsApp() {
   const { state } = await useMultiFileAuthState(authDir);
@@ -185,17 +184,18 @@ export async function startWhatsApp(mode = "qr", phone = "") {
         }
         if (!isRecognizedCommand(text)) continue;
         console.info("NOVA BOT · mensaje recibido:", { chat: isGroup ? "grupo" : "privado", text: String(text).slice(0, 100) });
-        try {
-          await messageHandler(chat, text, senderPhone);
-        } catch (error) {
-          console.error("Error procesando mensaje:", {
-            name: error?.name || "Error",
-            message: String(error?.message || error),
-            stage: error?.stage || null,
-            stack: error?.stack || null
+        Promise.resolve()
+          .then(() => messageHandler(chat, text, senderPhone))
+          .catch(async (error) => {
+            console.error("Error procesando comando:", {
+              command: String(text).slice(0, 80),
+              name: error?.name || "Error",
+              message: String(error?.message || error),
+              stage: error?.stage || null,
+              stack: error?.stack || null
+            });
+            try { await sendText(chat, "⚠️ No pude completar ese comando. Revisa el registro de NOVA BOT para ver la causa."); } catch {}
           });
-          try { await sendText(chat, "Ups, tuve un problema procesando eso. Revisa el registro de NOVA BOT para identificar la etapa del fallo."); } catch {}
-        }
       }
     });
     return getWhatsAppStatus();
