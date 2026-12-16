@@ -184,8 +184,13 @@ export async function startWhatsApp(mode = "qr", phone = "") {
         }
         if (!isRecognizedCommand(text)) continue;
         console.info("NOVA BOT · mensaje recibido:", { chat: isGroup ? "grupo" : "privado", text: String(text).slice(0, 100) });
+        const commandReceivedAt = Date.now();
         Promise.resolve()
-          .then(() => messageHandler(chat, text, senderPhone))
+          .then(async () => {
+            console.info("NOVA BOT · iniciando comando:", { command: String(text).slice(0, 60) });
+            await messageHandler(chat, text, senderPhone);
+            console.info("NOVA BOT · comando procesado:", { command: String(text).slice(0, 60), elapsedMs: Date.now() - commandReceivedAt });
+          })
           .catch(async (error) => {
             console.error("Error procesando comando:", {
               command: String(text).slice(0, 80),
@@ -213,7 +218,15 @@ export async function sendText(to, body) {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
   const target = String(to);
   const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
-  return sock.sendMessage(jid, { text: String(body).slice(0, 4000) });
+  const startedAt = Date.now();
+  try {
+    const result = await sock.sendMessage(jid, { text: String(body).slice(0, 4000) });
+    console.info("NOVA BOT · envío de texto completado:", { elapsedMs: Date.now() - startedAt, characters: String(body).length });
+    return result;
+  } catch (error) {
+    console.error("NOVA BOT · falló el envío de texto:", { elapsedMs: Date.now() - startedAt, message: String(error?.message || error) });
+    throw error;
+  }
 }
 
 export async function sendDocument(to, bytes, filename, mimeType, caption) {
