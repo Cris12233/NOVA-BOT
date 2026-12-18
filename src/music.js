@@ -150,10 +150,14 @@ async function listDriveFiles(token) {
     url.searchParams.set("orderBy", "name");
     url.searchParams.set("fields", "nextPageToken,files(id,name,mimeType,size,modifiedTime)");
     if (pageToken) url.searchParams.set("pageToken", pageToken);
-    const response = await fetch(url, { headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(20000) });
+    const pageStartedAt = Date.now();
+    console.info("[NOVA MUSIC] Consultando página de Google Drive.", { page: page + 1 });
+    const response = await fetch(url, { headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(15000) });
+    console.info("[NOVA MUSIC] Google Drive respondió listado.", { page: page + 1, status: response.status, elapsedMs: Date.now() - pageStartedAt });
     const data = await response.json();
     if (!response.ok) throw new Error("No se pudo consultar la carpeta de Google Drive: " + (data.error?.message || response.status));
     files.push(...(data.files || []));
+    console.info("[NOVA MUSIC] Página de Drive procesada.", { page: page + 1, files: (data.files || []).length, totalFiles: files.length, elapsedMs: Date.now() - pageStartedAt });
     pageToken = data.nextPageToken || "";
     if (!pageToken) break;
   }
@@ -221,7 +225,10 @@ function normalizeSearchText(value) {
 }
 
 async function searchDriveSongs(query) {
+  const searchStartedAt = Date.now();
+  console.info("[NOVA MUSIC] Esperando catálogo para búsqueda.", { query, cacheFiles: cachedDriveCatalog.length, refreshInProgress: Boolean(catalogRefreshPromise) });
   const catalog = await getDriveCatalog();
+  console.info("[NOVA MUSIC] Catálogo disponible para búsqueda.", { query, files: catalog.length, elapsedMs: Date.now() - searchStartedAt });
   const terms = normalizeSearchText(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
   // Devolver todas las coincidencias; WhatsApp las mostrará en páginas de 25.
