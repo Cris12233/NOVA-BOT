@@ -50,9 +50,10 @@ export async function getWhatsAppQrDataUrl() {
   return QRCode.toDataURL(qrValue, { width: 320, margin: 2 });
 }
 
-export async function startWhatsApp(mode = "qr", phone = "") {
-  if (starting) throw new Error("Ya hay un intento de conexión en curso.");
-  if (connectionState === "connected") throw new Error("NOVA BOT ya está conectado a WhatsApp.");
+export async function startWhatsApp(mode = "qr", phone = "", options = {}) {
+  const force = options?.force === true;
+  if (starting) throw new Error("Hay una conexión iniciándose. Espera unos segundos y vuelve a intentarlo.");
+  if (connectionState === "connected" && !force) throw new Error("NOVA BOT ya está conectado a WhatsApp.");
   if (!["qr", "pairing"].includes(mode)) throw new Error("Método de conexión no válido.");
   if (mode === "pairing" && !/^\d{10,15}$/.test(phone)) {
     throw new Error("Escribe el número completo con código de país, solo números. México: 52 + 10 dígitos.");
@@ -69,14 +70,15 @@ export async function startWhatsApp(mode = "qr", phone = "") {
   connectionState = "connecting";
 
   try {
-    // Una vinculación nueva debe empezar sin credenciales caducadas.
-    if (mode === "pairing") {
+    // La opción forzada desconecta cualquier sesión activa y comienza una vinculación limpia.
+    if (force || mode === "pairing") {
       const previousSocket = sock;
       sock = null;
       if (previousSocket) {
         try { previousSocket.end(undefined); } catch {}
       }
       await rm(authDir, { recursive: true, force: true });
+      console.info("NOVA BOT · vinculación nueva: sesión local anterior reiniciada.");
     }
     const authStartedAt = Date.now();
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
