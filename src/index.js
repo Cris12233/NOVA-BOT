@@ -230,7 +230,7 @@ app.post("/connect/start", requireConnectSecret, async (req, res) => {
   try {
     const mode = req.body?.mode;
     const phone = String(req.body?.phone || "").replace(/\D/g, "");
-    const result = await startWhatsApp(mode, phone);
+    const result = await startWhatsApp(mode, phone, { force: req.body?.force === true });
     res.json(result);
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -247,14 +247,14 @@ input,button{width:100%;padding:14px;border-radius:11px;border:1px solid #34445b
 button{background:#167b60;border:0;font-weight:700;cursor:pointer}.secondary{background:#25364b}.hidden{display:none}#qr{display:block;width:min(100%,300px);margin:18px auto;background:white;padding:10px;border-radius:12px}#code{font-size:30px;letter-spacing:5px;text-align:center;font-weight:800;color:#69e0b2}#status{padding:12px;background:#0b121d;border-radius:10px;margin-top:15px;word-break:break-word}
 small{color:#91a0b5}
 </style></head><body><main>
-<div class="tag">MÚSICA · NOVA MUSIC</div><h1>NOVA BOT</h1><p>Conecta el número exclusivo de WhatsApp. Elige cómo vincularlo.</p>
+<div class="tag">MÚSICA · NOVA MUSIC</div><h1>NOVA BOT</h1><p>Conecta el número exclusivo de WhatsApp. Si detecta una sesión anterior, puedes forzar una vinculación nueva.</p>
 <input id="secret" type="password" placeholder="Clave privada de conexión" autocomplete="off">
 <button id="save">Entrar al panel</button>
 <section id="panel" class="hidden">
 <div id="status">Estado: desconectado</div>
-<button id="qrBtn">Vincular con código QR</button>
+<button id="qrBtn">Forzar nueva vinculación con QR</button>
 <input id="phone" inputmode="numeric" placeholder="Número con país · México: 52 + 10 dígitos">
-<button id="pairBtn" class="secondary">Obtener código de 8 dígitos</button>
+<button id="pairBtn" class="secondary">Forzar nueva vinculación con código</button>
 <img id="qr" class="hidden" alt="Código QR de WhatsApp">
 <div id="code"></div><p id="hint"></p>
 </section><small>No compartas esta clave ni el QR/código con nadie.</small>
@@ -264,8 +264,8 @@ const $=id=>document.getElementById(id);
 async function api(path,method="GET",body){const r=await fetch(path,{method,headers:{"Authorization":"Bearer "+secret,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||"Error de conexión");return d}
 $("save").onclick=async()=>{secret=$("secret").value.trim();try{await refresh();$("panel").classList.remove("hidden");$("save").textContent="Actualizar estado"}catch(e){alert(e.message)}};
 async function refresh(){const d=await api("/connect/status");$("status").textContent="Estado: "+d.status+(d.lastError?" · "+d.lastError:"");if(d.qr){$("qr").src=d.qr;$("qr").classList.remove("hidden")}if(d.pairingCode){$("code").textContent=d.pairingCode;$("hint").textContent="En WhatsApp: Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono."}if(d.linked){$("hint").textContent="¡WhatsApp conectado! La sesión se guardará para próximos reinicios.";$("qr").classList.add("hidden");$("code").textContent=""}}
-$("qrBtn").onclick=async()=>{try{$("code").textContent="";$("hint").textContent="Generando QR…";await api("/connect/start","POST",{mode:"qr"});await refresh()}catch(e){alert(e.message)}};
-$("pairBtn").onclick=async()=>{const phone=$("phone").value.replace(/\D/g,"");try{$("qr").classList.add("hidden");$("hint").textContent="Solicitando código…";await api("/connect/start","POST",{mode:"pairing",phone});await refresh()}catch(e){alert(e.message)}};
+$("qrBtn").onclick=async()=>{if(!confirm("Esto cerrará la sesión de WhatsApp guardada en este servidor y preparará una vinculación nueva. ¿Continuar?"))return;try{$("code").textContent="";$("qr").classList.add("hidden");$("hint").textContent="Reiniciando sesión y generando QR…";await api("/connect/start","POST",{mode:"qr",force:true});await refresh()}catch(e){alert(e.message)}};
+$("pairBtn").onclick=async()=>{const phone=$("phone").value.replace(/\D/g,"");if(!confirm("Esto cerrará la sesión de WhatsApp guardada en este servidor y preparará una vinculación nueva. ¿Continuar?"))return;try{$("qr").classList.add("hidden");$("code").textContent="";$("hint").textContent="Reiniciando sesión y solicitando código…";await api("/connect/start","POST",{mode:"pairing",phone,force:true});await refresh()}catch(e){alert(e.message)}};
 setInterval(()=>{if(secret&&!$("panel").classList.contains("hidden"))refresh().catch(()=>{})},3000);
 </script></body></html>`;
 
