@@ -447,10 +447,22 @@ async function handleMessage(chat, rawText, senderPhone) {
   if (lower.startsWith("buscar ")) {
     const query = text.slice(7).trim();
     if (!query) return sendText(chat, "Escribe qué canción o artista buscas. Ejemplo: *buscar Shakira*");
-    const songs = await searchSongs(query);
-    if (!songs.length) return sendText(chat, "No encontré canciones publicadas con ese nombre. Prueba con otro título o artista.");
-    searchResults.set(searchKey, { query, songs, page: 1 });
-    return sendText(chat, formatSearchPage(searchKey, 1));
+    const searchStartedAt = Date.now();
+    console.info("[NOVA MUSIC] Búsqueda solicitada:", { query, chat: String(chat).endsWith("@g.us") ? "grupo" : "privado" });
+    // Confirmar recepción antes de consultar Google Drive para que el usuario
+    // no se quede sin respuesta mientras se carga o renueva el catálogo.
+    await sendText(chat, "🔎 *NOVA MUSIC*\nBuscando *" + query + "*…");
+    console.info("[NOVA MUSIC] Confirmación de búsqueda enviada; consultando catálogo.");
+    try {
+      const songs = await searchSongs(query);
+      console.info("[NOVA MUSIC] Búsqueda terminada:", { query, matches: songs.length, elapsedMs: Date.now() - searchStartedAt });
+      if (!songs.length) return sendText(chat, "No encontré canciones publicadas con ese nombre. Prueba con otro título o artista.");
+      searchResults.set(searchKey, { query, songs, page: 1 });
+      return sendText(chat, formatSearchPage(searchKey, 1));
+    } catch (error) {
+      console.error("[NOVA MUSIC] Error durante la búsqueda:", { query, elapsedMs: Date.now() - searchStartedAt, message: String(error?.message || error), stack: error?.stack || null });
+      throw error;
+    }
   }
   if (lower.startsWith("enviar ")) {
     const index = Number(text.slice(7).trim()) - 1;
