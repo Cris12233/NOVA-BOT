@@ -18,12 +18,14 @@ const processStartedAt = Date.now();
 
 export function setMessageHandler(handler) { messageHandler = handler; }
 
-function isRecognizedCommand(value) {
-  const text=String(value||"").trim().toLowerCase();
-  if(!text)return false;
-  return /^(?:ayuda|help|menu|menú|acceso|casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta(?:\s+(?:abrir|girar|rojo(?:\s+\d+)?|negro(?:\s+\d+)?|verde(?:\s+\d+)?))?|blackjack(?:\s+\d+)?|pedir|plantarme|iniciar|dar\s+fichas\s+[+0-9 ()-]+\s+\d+|quitar\s+fichas\s+[+0-9 ()-]+\s+\d+|lista(?:\s+\d+)?|siguiente|anterior|pagina\s+\d+|buscar(?:\s+[\s\S]+)?|enviar\s+\d+|solicitudes|usuarios|botkeep(?:\s+detalles)?|aprobar\s+[+0-9 ()-]+|revocar\s+[+0-9 ()-]+|estado\s+[+0-9 ()-]+)$/i.test(text);
+function getRecognizedCommand(value) {
+  const raw = String(value || "").trim();
+  // Solo ejecutar comandos escritos con un punto al principio.
+  if (!raw.startsWith(".")) return null;
+  const text = raw.slice(1).trim();
+  if (!text) return null;
+  return /^(?:ayuda|help|menu|menú|acceso|casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta(?:\s+(?:abrir|girar|rojo(?:\s+\d+)?|negro(?:\s+\d+)?|verde(?:\s+\d+)?))?|blackjack(?:\s+\d+)?|pedir|plantarme|iniciar|dar\s+fichas\s+[+0-9 ()-]+\s+\d+|quitar\s+fichas\s+[+0-9 ()-]+\s+\d+|lista(?:\s+\d+)?|siguiente|anterior|pagina\s+\d+|buscar(?:\s+[\s\S]+)?|enviar\s+\d+|solicitudes|usuarios|botkeep(?:\s+detalles)?|aprobar\s+[+0-9 ()-]+|revocar\s+[+0-9 ()-]+|estado\s+[+0-9 ()-]+)$/i.test(text).test(text) ? text : null;
 }
-
 export async function resumeWhatsApp() {
   const startedAt = Date.now();
   console.info("NOVA BOT · revisando sesión guardada de WhatsApp…");
@@ -194,14 +196,15 @@ export async function startWhatsApp(mode = "qr", phone = "") {
           console.info("NOVA BOT · mensaje ignorado (sin texto o remitente válido).");
           continue;
         }
-        if (!isRecognizedCommand(text)) continue;
-        console.info("NOVA BOT · mensaje recibido:", { chat: isGroup ? "grupo" : "privado", text: String(text).slice(0, 100) });
+        const command = getRecognizedCommand(text);
+        if (!command) continue;
+        console.info("NOVA BOT · mensaje recibido:", { chat: isGroup ? "grupo" : "privado", text: String(command).slice(0, 100) });
         const commandReceivedAt = Date.now();
         Promise.resolve()
           .then(async () => {
-            console.info("NOVA BOT · iniciando comando:", { command: String(text).slice(0, 60) });
-            await messageHandler(chat, text, senderPhone);
-            console.info("NOVA BOT · comando procesado:", { command: String(text).slice(0, 60), elapsedMs: Date.now() - commandReceivedAt });
+            console.info("NOVA BOT · iniciando comando:", { command: String(command).slice(0, 60) });
+            await messageHandler(chat, command, senderPhone);
+            console.info("NOVA BOT · comando procesado:", { command: String(command).slice(0, 60), elapsedMs: Date.now() - commandReceivedAt });
           })
           .catch(async (error) => {
             console.error("Error procesando comando:", {
