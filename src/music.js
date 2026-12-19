@@ -14,6 +14,9 @@ let googleTokenExpiresAt = 0;
 let cachedDriveCatalog = [];
 let catalogScannedAt = 0;
 let catalogRefreshPromise = null;
+const driveTagCache = new Map();
+let metadataScanPromise = null;
+const METADATA_CONCURRENCY = Math.max(1, Math.min(4, Number(process.env.NOVA_METADATA_CONCURRENCY || 3)));
 
 async function getGoogleAccessToken() {
   if (cachedGoogleAccessToken && Date.now() < googleTokenExpiresAt - 60000) return cachedGoogleAccessToken;
@@ -103,6 +106,7 @@ function fallbackSongFromFile(file) {
   const hasArtist = parts.length >= 2;
   return {
     driveFileId: file.id, driveFileName: originalName, driveMimeType: file.mimeType || "audio/mpeg",
+    modifiedTime: file.modifiedTime || "",
     title: hasArtist ? parts.slice(1).join(" - ").trim() : base.trim(),
     artist: hasArtist ? parts[0].trim() : "Artista desconocido",
     album: "", hasMetadata: false, size: Number(file.size || 0)
@@ -164,6 +168,44 @@ async function listDriveFiles(token) {
   return files.filter(isAudioFile).slice(0, CATALOG_SCAN_LIMIT);
 }
 
+async function indexDriveMetadata(songs, token) {
+  if (metadataScanPromise) return metadataScanPromise;
+  const pending = songs.filter(song => {
+    const cacheKey = song.driveFileId + ":" + String(song.modifiedTime || "");
+    return !driveTagCache.has(cacheKey);
+  });
+  if (!pending.length) return;
+  metadataScanPromise = (async () => {
+    let cursor = 0, completed = 0, tagged = 0;
+    console.info("[NOVA MUSIC] Iniciando lectura progresiva de metadatos.", { pending: pending.length, concurrency: METADATA_CONCURRENCY });
+    async function worker() {
+      while (true) {
+        const index = cursor++;
+        if (index >= pending.length) return;
+        const song = pending[index];
+        const cacheKey = song.driveFileId + ":" + String(song.modifiedTime || "");
+        const file = { id: song.driveFileId, name: song.driveFileName, mimeType: song.driveMimeType, size: song.size };
+        const taggedSong = await readDriveTags(file, token);
+        driveTagCache.set(cacheKey, taggedSong);
+        const current = cachedDriveCatalog.find(item => item.driveFileId === song.driveFileId);
+        if (current && String(current.modifiedTime || "") === String(song.modifiedTime || "")) {
+          Object.assign(current, taggedSong);
+        }
+        completed++;
+        if (taggedSong.hasMetadata) tagged++;
+        if (completed % 25 === 0 || completed === pending.length) {
+          console.info("[NOVA MUSIC] Progreso de metadatos.", { completed, total: pending.length, tagged });
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(METADATA_CONCURRENCY, pending.length) }, () => worker()));
+    console.info("[NOVA MUSIC] Índice de metadatos completado.", { scanned: completed, tagged });
+  })().catch(error => {
+    console.error("[NOVA MUSIC] Falló la lectura progresiva de metadatos:", String(error?.message || error));
+  }).finally(() => { metadataScanPromise = null; });
+  return metadataScanPromise;
+}
+
 async function buildDriveCatalog() {
   const startedAt = Date.now();
   console.info("[NOVA MUSIC] Actualizando catálogo desde Google Drive.");
@@ -173,10 +215,16 @@ async function buildDriveCatalog() {
   const listStartedAt = Date.now();
   const files = await listDriveFiles(token);
   console.info("[NOVA MUSIC] Catálogo leído desde Drive.", { files: files.length, elapsedMs: Date.now() - listStartedAt, totalElapsedMs: Date.now() - startedAt });
-  // No descargar cada audio para leer sus etiquetas al construir el catálogo.
-  // El catálogo se arma con los datos ligeros de Drive y el nombre del archivo,
-  // evitando cientos de descargas que bloquean "lista" y "buscar".
-  return files.map(file => fallbackSongFromFile(file));
+  const songs = files.map(file => {
+    const fallback = fallbackSongFromFile(file);
+    const cacheKey = file.id + ":" + String(file.modifiedTime || "");
+    const cached = driveTagCache.get(cacheKey);
+    return { ...fallback, ...(cached || {}), modifiedTime: file.modifiedTime || "" };
+  });
+  // El catálogo queda disponible inmediatamente. Las etiquetas se leen en segundo
+  // plano con concurrencia limitada y se conservan por ID + fecha de modificación.
+  queueMicrotask(() => indexDriveMetadata(songs, token));
+  return songs;
 }
 
 function refreshDriveCatalog() {
