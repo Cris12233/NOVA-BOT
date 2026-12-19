@@ -54,7 +54,7 @@ const hand=h=>h.map(c=>c.v+c.s).join("  ");
 const rouletteColor=n=>n===0?"verde":new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]).has(n)?"rojo":"negro";
 function currentTurn(table){return table.order.find(id=>!table.players[id].done);}
 
-async function settleBlackjack(chat,table,d,sendText){
+async function settleBlackjack(chat,table,d,sendText,sendGif){
  while(value(table.dealer)<17)table.dealer.push(card());
  const y=value(table.dealer);
  for(const [id,g] of Object.entries(table.players)){
@@ -131,7 +131,7 @@ export async function handleCasino(chat,phone,raw,sendText){
   else g.done=true;
   const next=currentTurn(table);
   if(next){const sent=await say(blackjackText(table,d,next,false));void animateCasino(chat,sendGif,"blackjack",blackjackAnimationData(table,d,next,false),"🃏 NOVA BLACKJACK · SIGUIENTE TURNO");return sent;}
-  return settleBlackjack(chat,table,d,sendText);
+  return settleBlackjack(chat,table,d,sendText,sendGif);
  }
  return null;
 }
