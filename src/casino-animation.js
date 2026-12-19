@@ -31,7 +31,7 @@ function rouletteSvg(d,f){
  if(d.phase==="betting"){
   body+='<rect x="38" y="680" width="644" height="138" rx="16" fill="#100d18" stroke="url(#gold)" stroke-width="3"/>'+tx(360,714,"APUESTAS ABIERTAS",25,GOLD,900);
   const results=d.results||[],pageSize=5,pageCount=Math.max(1,Math.ceil(results.length/pageSize));
-  const page=Math.floor(f/10)%pageCount;
+  const page=Math.min(pageCount-1,Math.floor(f/(FRAMES/pageCount)));
   if(!results.length)body+=tx(360,770,"ESPERANDO A LOS JUGADORES",17,CREAM,700);
   results.slice(page*pageSize,(page+1)*pageSize).forEach((r,i)=>{const y=746+i*15;body+=tx(65,y,(r.label||"JUGADOR")+" · "+String(r.choice||"").toUpperCase()+" · "+money(r.bet),10,CREAM,700,"start");body+=tx(655,y,"SALDO "+money(r.balance),10,MUTED,700,"end");});
   if(pageCount>1)body+=tx(360,812,"PÁGINA "+(page+1)+" / "+pageCount+" · "+results.length+" JUGADORES",11,MUTED,700);
@@ -39,7 +39,7 @@ function rouletteSvg(d,f){
   const colorFill=d.color==="rojo"?"#ef8585":d.color==="negro"?"#d8d8e4":"#62d6a0";
   body+='<rect x="38" y="680" width="644" height="138" rx="16" fill="#100d18" stroke="url(#gold)" stroke-width="3"/>'+tx(360,714,d.number+" · "+String(d.color).toUpperCase(),27,colorFill,900);
   const results=d.results||[],pageSize=5,pageCount=Math.max(1,Math.ceil(results.length/pageSize));
-  const page=f>=FINAL_FRAME?pageCount-1:Math.floor(f/10)%pageCount;
+  const page=f>=FINAL_FRAME?pageCount-1:Math.min(pageCount-1,Math.floor(f/(FRAMES/pageCount)));
   results.slice(page*pageSize,(page+1)*pageSize).forEach((r,i)=>{const y=746+i*15;body+=tx(65,y,(r.label||"JUGADOR")+" · "+String(r.choice||"").toUpperCase()+" · "+money(r.bet),10,CREAM,700,"start");body+=tx(655,y,(r.win>0?"GANÓ +"+money(r.win):"PERDIÓ")+" · SALDO "+money(r.balance),10,r.win>0?GOLD:CREAM,700,"end");});
   if(pageCount>1)body+=tx(360,812,"PÁGINA "+(page+1)+" / "+pageCount+" · "+results.length+" JUGADORES",11,MUTED,700);
  }else body+=tx(360,790,"LA BOLA SIGUE GIRANDO…",22,MUTED,700);
@@ -68,7 +68,7 @@ function blackjackSvg(d,f){
  body+=tx(76,465,done?"RESULTADOS DE LA MESA":"JUGADORES · CARTAS · PUNTOS",19,MUTED,800,"start");
  if(players.length){
   const pageSize=5,pageCount=Math.max(1,Math.ceil(players.length/pageSize));
-  const page=done?Math.min(pageCount-1,Math.floor(f/10)):Math.floor(f/10)%pageCount;
+  const page=Math.min(pageCount-1,Math.floor(f/(FRAMES/pageCount)));
   const visible=players.slice(page*pageSize,(page+1)*pageSize),rowH=Math.min(66,260/Math.max(1,visible.length));
   visible.forEach((p,i)=>{
    const y=490+i*rowH,active=p.active&&!done;
