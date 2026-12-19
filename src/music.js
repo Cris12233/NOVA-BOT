@@ -124,6 +124,13 @@ async function readDriveTags(file, token) {
     const declaredLength = Number(response.headers.get("content-length") || file.size || 0);
     if (declaredLength > MAX_AUDIO_BYTES) return fallback;
     const stream = Readable.fromWeb(response.body);
+    // Maneja abortos de Google Drive para que un archivo lento no derribe Node.
+    stream.on("error", error => {
+      console.warn("[NOVA MUSIC] Flujo de metadatos interrumpido; se usará el nombre del archivo.", {
+        file: fallback.driveFileName,
+        error: String(error?.message || error).slice(0, 160)
+      });
+    });
     const metadata = await parseStream(stream, { mimeType: file.mimeType || undefined, size: declaredLength || undefined }, { duration: false, skipCovers: true });
     const tags = metadata.common || {};
     const title = String(tags.title || "").trim();
