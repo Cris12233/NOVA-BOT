@@ -286,7 +286,7 @@ function helpText(isAdmin) {
     "• Ruleta compartida: ruleta abrir → ruleta rojo 100 → ruleta girar",
     "• Mesas compartidas por grupo de WhatsApp"
   ];
-  if (isAdmin) lines.push("", "👑 *ADMINISTRACIÓN*", "• dar fichas 521XXXXXXXXXX 5000", "• quitar fichas 521XXXXXXXXXX 500", "• solicitudes", "• aprobar 521XXXXXXXXXX", "• revocar 521XXXXXXXXXX", "• usuarios", "• estado 521XXXXXXXXXX", "• botkeep — estado de recursos", "• botkeep detalles — memoria y actividad del proceso");
+  if (isAdmin) lines.push("", "👑 *ADMINISTRACIÓN*", "• dar fichas 521XXXXXXXXXX 5000", "• quitar fichas 521XXXXXXXXXX 500", "• solicitudes", "• aprobar 521XXXXXXXXXX", "• revocar 521XXXXXXXXXX", "• usuarios", "• estado 521XXXXXXXXXX", "• botkeep — estado de recursos", "• botkeep detalles — memoria y actividad del proceso", "• .r — reiniciar NOVA BOT");
   return lines.join("\n");
 }
 
