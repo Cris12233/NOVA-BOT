@@ -6,7 +6,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 const GOOGLE_FOLDER_ID = process.env.NOVA_DRIVE_FOLDER_ID;
 const MAX_AUDIO_BYTES = Number(process.env.MAX_AUDIO_BYTES || 94371840);
-const CATALOG_CACHE_MS = Number(process.env.NOVA_CATALOG_CACHE_MS || 600000);
+const CATALOG_CACHE_MS = Number(process.env.NOVA_CATALOG_CACHE_MS || 30000);
 const CATALOG_SCAN_LIMIT = Number(process.env.NOVA_CATALOG_SCAN_LIMIT || 2000);
 
 let cachedGoogleAccessToken = null;
@@ -199,12 +199,8 @@ async function getDriveCatalog() {
   const isFresh = hasCache && Date.now() - catalogScannedAt < CATALOG_CACHE_MS;
   if (isFresh) return cachedDriveCatalog;
 
-  // Si ya hay catálogo, nunca hacemos esperar al usuario por una actualización:
-  // devolvemos la copia disponible y renovamos en segundo plano.
-  if (hasCache) {
-    refreshDriveCatalog().catch(() => {});
-    return cachedDriveCatalog;
-  }
+  // Cuando vence la caché, esperamos la actualización para que la búsqueda
+  // incluya las canciones recién subidas a Google Drive.
   return refreshDriveCatalog();
 }
 
