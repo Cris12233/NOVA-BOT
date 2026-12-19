@@ -202,7 +202,13 @@ async function indexDriveMetadata(songs, token) {
     console.info("[NOVA MUSIC] Índice de metadatos completado.", { scanned: completed, tagged });
   })().catch(error => {
     console.error("[NOVA MUSIC] Falló la lectura progresiva de metadatos:", String(error?.message || error));
-  }).finally(() => { metadataScanPromise = null; });
+  }).finally(() => {
+    metadataScanPromise = null;
+    const latestPending = cachedDriveCatalog.filter(song => !driveTagCache.has(song.driveFileId + ":" + String(song.modifiedTime || "")));
+    if (latestPending.length) queueMicrotask(() => getGoogleAccessToken().then(token => indexDriveMetadata(cachedDriveCatalog, token)).catch(error => {
+      console.error("[NOVA MUSIC] No se pudo continuar el índice de metadatos:", String(error?.message || error));
+    }));
+  });
   return metadataScanPromise;
 }
 
@@ -221,9 +227,8 @@ async function buildDriveCatalog() {
     const cached = driveTagCache.get(cacheKey);
     return { ...fallback, ...(cached || {}), modifiedTime: file.modifiedTime || "" };
   });
-  // El catálogo queda disponible inmediatamente. Las etiquetas se leen en segundo
-  // plano con concurrencia limitada y se conservan por ID + fecha de modificación.
-  queueMicrotask(() => indexDriveMetadata(songs, token));
+  // El catálogo queda disponible inmediatamente; el indexado comienza después
+  // de publicarlo en memoria para que cada etiqueta actualice la entrada correcta.
   return songs;
 }
 
@@ -233,6 +238,9 @@ function refreshDriveCatalog() {
       cachedDriveCatalog = songs;
       catalogScannedAt = Date.now();
       console.info("[NOVA MUSIC] Catálogo actualizado en memoria.", { files: songs.length });
+      getGoogleAccessToken().then(token => indexDriveMetadata(songs, token)).catch(error => {
+        console.error("[NOVA MUSIC] No se pudo iniciar el índice de metadatos:", String(error?.message || error));
+      });
       return songs;
     }).catch(error => {
       console.error("[NOVA MUSIC] No se pudo actualizar el catálogo:", String(error?.message || error));
