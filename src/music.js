@@ -16,7 +16,7 @@ let catalogScannedAt = 0;
 let catalogRefreshPromise = null;
 const driveTagCache = new Map();
 let metadataScanPromise = null;
-const METADATA_CONCURRENCY = Math.max(1, Math.min(4, Number(process.env.NOVA_METADATA_CONCURRENCY || 3)));
+const METADATA_CONCURRENCY = 1;
 
 async function getGoogleAccessToken() {
   if (cachedGoogleAccessToken && Date.now() < googleTokenExpiresAt - 60000) return cachedGoogleAccessToken;
@@ -124,7 +124,7 @@ async function readDriveTags(file, token) {
     const declaredLength = Number(response.headers.get("content-length") || file.size || 0);
     if (declaredLength > MAX_AUDIO_BYTES) return fallback;
     const stream = Readable.fromWeb(response.body);
-    const metadata = await parseStream(stream, { mimeType: file.mimeType || undefined, size: declaredLength || undefined }, { duration: false, skipCovers: false });
+    const metadata = await parseStream(stream, { mimeType: file.mimeType || undefined, size: declaredLength || undefined }, { duration: false, skipCovers: true });
     const tags = metadata.common || {};
     const title = String(tags.title || "").trim();
     const artist = String(tags.artist || tags.albumartist || "").trim();
@@ -193,9 +193,11 @@ async function indexDriveMetadata(songs, token) {
         }
         completed++;
         if (taggedSong.hasMetadata) tagged++;
-        if (completed % 25 === 0 || completed === pending.length) {
-          console.info("[NOVA MUSIC] Progreso de metadatos.", { completed, total: pending.length, tagged });
+        if (completed % 10 === 0 || completed === pending.length) {
+          console.info("[NOVA MUSIC] Progreso de metadatos.", { completed, total: pending.length, tagged, concurrency: 1 });
         }
+        // Pequeña pausa para evitar picos de CPU y memoria en el hosting gratuito.
+        await new Promise(resolve => setTimeout(resolve, 300));
       }
     }
     await Promise.all(Array.from({ length: Math.min(METADATA_CONCURRENCY, pending.length) }, () => worker()));
