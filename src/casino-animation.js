@@ -35,7 +35,7 @@ function rouletteSvg(d,f,finalFrame=FRAMES-4,frameCount=FRAMES){
  }
  const finished=f>=finalFrame,results=d.results||[],pageSize=8,pageCount=Math.max(1,Math.ceil(results.length/pageSize));
  const page=finished?Math.min(pageCount-1,Math.floor((f-finalFrame)/30)):0;
- let body='<circle cx="360" cy="475" r="190" fill="#9b7137" stroke="'+GOLD+'" stroke-width="8"/><g transform="rotate('+rot+' 360 475)">'+wheel+'<circle cx="360" cy="475" r="55" fill="url(#gold)" stroke="#fff0ae" stroke-width="5"/><circle cx="360" cy="475" r="35" fill="#21152a"/></g><path d="M360 263l-15 34h30z" fill="#fff0ae" stroke="#6c4b21" stroke-width="4"/><circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="10" fill="#fff7d6" stroke="#8d672f" stroke-width="4"/>';
+ let body='<circle cx="360" cy="475" r="190" fill="#9b7137" stroke="'+GOLD+'" stroke-width="8"/><g transform="rotate('+rot+' 360 475)">'+wheel+'<circle cx="360" cy="475" r="55" fill="url(#gold)" stroke="#fff0ae" stroke-width="5"/><circle cx="360" cy="475" r="35" fill="#21152a"/></g><path d="M360 288l-15 34h30z" fill="#fff0ae" stroke="#6c4b21" stroke-width="4"/><circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="10" fill="#fff7d6" stroke="#8d672f" stroke-width="4"/>';
  if(finished){
   const colorFill=d.color==="rojo"?"#ef8585":d.color==="negro"?"#d8d8e4":"#62d6a0";
   body+='<rect x="38" y="680" width="644" height="158" rx="16" fill="#100d18" stroke="url(#gold)" stroke-width="3"/>'+tx(360,710,d.number+" · "+String(d.color).toUpperCase(),25,colorFill,900);
