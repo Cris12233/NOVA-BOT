@@ -65,7 +65,7 @@ async function settleBlackjack(chat,table,d,sendText,sendGif){
 }
 export async function handleCasino(chat,phone,raw,sendText,sendGif){
  const t=String(raw).trim().toLowerCase(),a=t.split(/\s+/),cmd=a[0],k=key(phone),d=await db(),isNewPlayer=!d.players[k],p=player(d,k),say=m=>sendText(chat,m),bet=Number(a[1]);
- if(["casino","casinó","juegos"].includes(cmd)){if(isNewPlayer)await save(d);return say(casinoHeader("✨ *BIENVENIDO A LA MESA*","━━━━━━━━━━━━━━━━━━━━")+"\n\n💳 *saldo* — consulta tus NOVACOINS\n🎁 *diario* — reclama +250\n🎰 *tragamonedas 100* — prueba tu suerte\n🃏 *blackjack 100* — únete a la mesa\n   *iniciar* · *pedir* · *plantarme*\n🎡 *ruleta abrir* — abre una ronda\n   *ruleta rojo 100* · *ruleta girar*\n\n👑 Fichas administradas exclusivamente por el administrador.\n_🪙 NOVACOINS son monedas virtuales sin valor real._");}
+ if(["casino","casinó","juegos"].includes(cmd)){if(isNewPlayer)await save(d);return say(casinoHeader("✨ *BIENVENIDO A LA MESA*","━━━━━━━━━━━━━━━━━━━━")+"\n\n💳 *saldo* — consulta tus NOVACOINS\n🎁 *diario* — reclama +250\n🎰 *tragamonedas 100* — prueba tu suerte\n🃏 *blackjack 100* — únete a la mesa\n   *iniciar* · *pedir* · *plantarme*\n🎡 *ruleta abrir* — abre una ronda\n   *ruleta rojo 100* · *ruleta girar*\n\n👑 Fichas administradas exclusivamente por el administrador.");}
  if(["saldo","monedas","balance"].includes(cmd)){if(isNewPlayer)save(d).catch(()=>{});return say(casinoHeader("💳 *TU CARTERA*","━━━━━━━━━━━━━━━━━━━━")+"\n\n🪙 Saldo disponible\n      *"+fmt(p.coins)+" NOVACOINS*\n\n🏆 Victorias: *"+p.wins+"*\n💔 Derrotas: *"+p.losses+"*");}
  if(cmd==="dar"||cmd==="quitar"){
   if(a[1]!=="fichas")return say("Usa *dar fichas 521XXXXXXXXXX 500* o *quitar fichas 521XXXXXXXXXX 500*.");
