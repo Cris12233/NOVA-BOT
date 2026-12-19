@@ -409,11 +409,18 @@ async function handleMessage(chat, rawText, senderPhone) {
   const casinoCommand = /^(casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta|blackjack|pedir|plantarme|iniciar|dar|quitar)(?:\s|$)/.test(lower);
   const isUserCommand = casinoCommand || ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
     /^(lista|lista +[0-9]+)$/.test(lower) || /^(siguiente|anterior|pagina +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
+  const restartCommand = isAdmin && lower === "r";
   const isAdminCommand = isAdmin && (/^(solicitudes|usuarios|botkeep|botkeep detalles)$/.test(lower) ||
-    /^(aprobar|revocar|estado) +[+0-9 ()-]+$/.test(lower));
+    /^(aprobar|revocar|estado) +[+0-9 ()-]+$/.test(lower) || restartCommand);
   // Ignorar desde el inicio cualquier mensaje que no sea un comando reconocido.
   if (!isUserCommand && !isAdminCommand) return;
   if (isAdmin) { const reply = await handleAdminCommand(chat, senderPhone, text); if (reply) return; }
+  if (restartCommand) {
+    await sendText(chat, "♻️ *NOVA BOT se está reiniciando.*\nEnseguida volverá a conectarse.");
+    console.warn("NOVA BOT · reinicio solicitado por el administrador desde WhatsApp.");
+    setTimeout(() => process.exit(1), 1500);
+    return;
+  }
   if (["ayuda","help","menu","menú"].includes(lower)) return sendText(chat, helpText(isAdmin));
   if (casinoCommand) { const casinoReply = await handleCasino(chat, senderPhone, text, sendText, sendGif); if (casinoReply !== null) return; }
   if (lower === "acceso" && isAdmin) return sendText(chat, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
