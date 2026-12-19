@@ -64,13 +64,14 @@ function cardSvg(x,y,c,visible,w=96,h=142){
  const rank=String(c.v),suit=c.s;
  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="8" fill="#fff8e9" stroke="'+GOLD+'" stroke-width="2"/>'+tx(x+5,y+Math.min(20,h*.38),rank,Math.max(13,Math.min(25,w*.52)),["♥️","♦️"].includes(suit)?"#bd3447":"#171923",900,"start")+suitArt(suit,x+w/2,y+h/2+2,Math.min(.30,w/120))+'<rect x="'+(x+3)+'" y="'+(y+h-15)+'" width="'+(w-6)+'" height="12" rx="3" fill="#fff8e9"/>'+tx(x+w/2,y+h-5,rank+" "+suit,Math.max(8,Math.min(12,w*.28)),["♥️","♦️"].includes(suit)?"#bd3447":"#171923",900);
 }
+function handValue(cards){let total=0,aces=0;for(const card of cards||[]){if(card.v==="A"){total+=11;aces++;}else total+=["J","Q","K"].includes(card.v)?10:Number(card.v)||0;}while(total>21&&aces-->0)total-=10;return total;}
 function blackjackSvg(d,f){
  const done=!!d.completed&&f>=FINAL_FRAME,players=Array.isArray(d.players)?d.players:[];
  let body=tx(76,318,"CRUPIER",19,MUTED,800,"start");
  const dealer=d.dealer||[],dealerCount=done?dealer.length:Math.min(1,dealer.length);
  const dw=68,dh=100,dg=8,ds=(720-(dealer.length*dw+(dealer.length-1)*dg))/2;
  for(let i=0;i<dealer.length;i++)body+=cardSvg(ds+i*(dw+dg),332,dealer[i],i<dealerCount,dw,dh);
- body+=tx(640,318,"PUNTOS: "+(done?value(dealer):"—"),16,GOLD,900,"end");
+ body+=tx(640,318,"PUNTOS: "+(done?handValue(dealer):"—"),16,GOLD,900,"end");
  body+=tx(76,465,done?"RESULTADOS DE LA MESA":"JUGADORES · CARTAS · PUNTOS",19,MUTED,800,"start");
  if(players.length){
   const pageSize=5,pageCount=Math.max(1,Math.ceil(players.length/pageSize));
