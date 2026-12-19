@@ -24,7 +24,7 @@ function getRecognizedCommand(value) {
   if (!raw.startsWith(".")) return null;
   const text = raw.slice(1).trim();
   if (!text) return null;
-  return /^(?:ayuda|help|menu|menú|acceso|casino|casinó|juegos|saldo|monedas|balance|diario|slots(?:\\s+\\d+)?|tragamonedas|r|ruleta(?:\s+(?:abrir|girar|rojo(?:\s+\d+)?|negro(?:\s+\d+)?|verde(?:\s+\d+)?))?|blackjack(?:\s+\d+)?|pedir|plantarme|iniciar|dar\s+fichas\s+[+0-9 ()-]+\s+\d+|quitar\s+fichas\s+[+0-9 ()-]+\s+\d+|lista(?:\s+\d+)?|siguiente|anterior|pagina\s+\d+|buscar(?:\s+[\s\S]+)?|enviar\s+\d+|solicitudes|usuarios|botkeep(?:\s+detalles)?|aprobar\s+[+0-9 ()-]+|revocar\s+[+0-9 ()-]+|estado\s+[+0-9 ()-]+)$/i.test(text) ? text : null;
+  return /^(?:ayuda|help|menu|menú|acceso|casino|casinó|juegos|saldo|monedas|balance|diario|slots(?:\s+\d+)?|tragamonedas|r|ruleta(?:\s+(?:abrir|girar|rojo(?:\s+\d+)?|negro(?:\s+\d+)?|verde(?:\s+\d+)?))?|blackjack(?:\s+\d+)?|pedir|plantarme|iniciar|dar\s+fichas\s+[+0-9 ()-]+\s+\d+|quitar\s+fichas\s+[+0-9 ()-]+\s+\d+|lista(?:\s+\d+)?|siguiente|anterior|pagina\s+\d+|buscar(?:\s+[\s\S]+)?|enviar\s+\d+|solicitudes|usuarios|botkeep(?:\s+detalles)?|aprobar\s+[+0-9 ()-]+|revocar\s+[+0-9 ()-]+|estado\s+[+0-9 ()-]+)$/i.test(text) ? text : null;
 }
 export async function resumeWhatsApp() {
   const startedAt = Date.now();
