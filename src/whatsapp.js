@@ -229,13 +229,14 @@ export async function startWhatsApp(mode = "qr", phone = "", options = {}) {
   }
 }
 
-export async function sendText(to, body) {
+export async function sendText(to, body, mentions = []) {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
   const target = String(to);
   const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
   const startedAt = Date.now();
   try {
-    const result = await sock.sendMessage(jid, { text: String(body).slice(0, 4000) });
+    const mentionJids = [...new Set((mentions || []).map(value => String(value || "").includes("@") ? String(value) : `${String(value || "").replace(/\\D/g, "")}@s.whatsapp.net`).filter(value => /^\\d{10,15}@s\\.whatsapp\\.net$/.test(value)))];
+    const result = await sock.sendMessage(jid, { text: String(body).slice(0, 4000), ...(mentionJids.length ? { mentions: mentionJids } : {}) });
     console.info("NOVA BOT · envío de texto completado:", { elapsedMs: Date.now() - startedAt, characters: String(body).length });
     return result;
   } catch (error) {
