@@ -27,14 +27,14 @@ function sector(cx,cy,r,a,b){let p=polar(cx,cy,r,a),q=polar(cx,cy,r,b);return "M
 function rouletteSvg(d,f,finalFrame=FRAMES-4,frameCount=FRAMES){
  const step=360/37,idx=order.indexOf(d.number),targetRotation=-(idx*step+step/2)-1800;
  const t=Math.min(1,f/finalFrame),progress=1-Math.pow(1-t,5),rot=targetRotation*progress;
- const ballAngle=1800*(1-progress),ball=polar(360,490,214,ballAngle),finished=f>=finalFrame,results=d.results||[],pageSize=8,pageCount=Math.max(1,Math.ceil(results.length/pageSize));
+ const ballAngle=1800*(1-progress),ball=polar(360,505,214,ballAngle),finished=f>=finalFrame,results=d.results||[],pageSize=8,pageCount=Math.max(1,Math.ceil(results.length/pageSize));
  const page=finished?Math.min(pageCount-1,Math.floor((f-finalFrame)/24)):0;
  let wheel="";
  for(let i=0;i<37;i++){
-  const n=order[i],a=i*step,p=polar(360,490,174,a+step/2),color=n===0?"#16845b":reds.has(n)?"#a52c3a":"#171923";
-  wheel+='<path d="'+sector(360,490,205,a,a+step)+'" fill="'+color+'" stroke="#e5bd6b" stroke-width="2.5"/>'+tx(p[0],p[1]+6,n,17,"#fff7df",900);
+  const n=order[i],a=i*step,p=polar(360,505,174,a+step/2),color=n===0?"#16845b":reds.has(n)?"#a52c3a":"#171923";
+  wheel+='<path d="'+sector(360,505,205,a,a+step)+'" fill="'+color+'" stroke="#e5bd6b" stroke-width="2.5"/>'+tx(p[0],p[1]+6,n,17,"#fff7df",900);
  }
- let body='<circle cx="360" cy="490" r="218" fill="#9b7137" stroke="'+GOLD+'" stroke-width="9"/><g transform="rotate('+rot+' 360 490)">'+wheel+'<circle cx="360" cy="490" r="62" fill="url(#gold)" stroke="#fff0ae" stroke-width="6"/><circle cx="360" cy="490" r="39" fill="#21152a" stroke="#8f6b36" stroke-width="3"/></g><path d="M360 270l-17 35h34z" fill="#fff0ae" stroke="#6c4b21" stroke-width="4"/><circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="12" fill="#fffdf1" stroke="#8d672f" stroke-width="4"/>';
+ let body='<circle cx="360" cy="505" r="218" fill="#9b7137" stroke="'+GOLD+'" stroke-width="9"/><g transform="rotate('+rot+' 360 505)">'+wheel+'<circle cx="360" cy="505" r="62" fill="url(#gold)" stroke="#fff0ae" stroke-width="6"/><circle cx="360" cy="505" r="39" fill="#21152a" stroke="#8f6b36" stroke-width="3"/></g><path d="M360 270l-17 35h34z" fill="#fff0ae" stroke="#6c4b21" stroke-width="4"/><circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="12" fill="#fffdf1" stroke="#8d672f" stroke-width="4"/>';
  if(finished){
   const colorFill=d.color==="rojo"?"#ff9b9b":d.color==="negro"?"#e3e3ed":"#72e2ae";
   body+='<rect x="38" y="730" width="644" height="108" rx="16" fill="#100d18" stroke="url(#gold)" stroke-width="3"/>'+tx(360,758,d.number+" · "+String(d.color).toUpperCase(),24,colorFill,900);
