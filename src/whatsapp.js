@@ -175,7 +175,6 @@ export async function startWhatsApp(mode = "qr", phone = "", options = {}) {
 
     sock.ev.on("messages.upsert", async ({ messages, type }) => {
       if (sock !== activeSocket) return;
-      console.info("NOVA BOT · evento de mensajes:", type, "| cantidad:", (messages || []).length);
       if (type !== "notify" || !messageHandler) return;
       for (const message of messages || []) {
         if (!message.message || message.key?.fromMe) continue;
@@ -195,7 +194,6 @@ export async function startWhatsApp(mode = "qr", phone = "", options = {}) {
           content.documentMessage?.caption ||
           "";
         if (!senderPhone || !text) {
-          console.info("NOVA BOT · mensaje ignorado (sin texto o remitente válido).");
           continue;
         }
         const command = getRecognizedCommand(text);
