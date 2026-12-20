@@ -7,9 +7,9 @@ const ADMIN_PHONE="525577527789";
 function casinoHeader(title,subtitle=""){
  return "╭━━━━━━━━━━━━━━━━━━╮\n     🎰 *NOVA CASINO*\n╰━━━━━━━━━━━━━━━━━━╯\n\n"+title+(subtitle?"\n"+subtitle:"");
 }
-async function animateCasino(chat,sendGif,type,data,caption){
- if(!sendGif)return;
- try{const video=await renderCasinoAnimation(type,data);await sendGif(chat,video,caption);}
+async function animateCasino(chat,sendVideo,type,data,caption){
+ if(!sendVideo)return;
+ try{const video=await renderCasinoAnimation(type,data);await sendVideo(chat,video,caption);}
  catch(error){console.error("NOVA CASINO · animación no disponible:",error?.message||error);}
 }
 function blackjackAnimationData(table,d,active=null,completed=false){
@@ -54,16 +54,16 @@ const hand=h=>h.map(c=>c.v+c.s).join("  ");
 const rouletteColor=n=>n===0?"verde":new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]).has(n)?"rojo":"negro";
 function currentTurn(table){return table.order.find(id=>!table.players[id].done);}
 
-async function settleBlackjack(chat,table,d,sendText,sendGif){
+async function settleBlackjack(chat,table,d,sendText,sendVideo){
  while(value(table.dealer)<17)table.dealer.push(card());
  const y=value(table.dealer);
  for(const [id,g] of Object.entries(table.players)){
   const p=player(d,id),x=value(g.hand),won=x<=21&&(y>21||x>y),draw=x<=21&&x===y,prize=won?g.bet*2:draw?g.bet:0;
   p.coins+=prize;if(won)p.wins++;else if(!draw)p.losses++;
  }
- await save(d);blackjackTables.delete(chat);await animateCasino(chat,sendGif,"blackjack",blackjackAnimationData(table,d,null,true),"");return true;
+ await save(d);blackjackTables.delete(chat);await animateCasino(chat,sendVideo,"blackjack",blackjackAnimationData(table,d,null,true),"");return true;
 }
-export async function handleCasino(chat,phone,raw,sendText,sendGif){
+export async function handleCasino(chat,phone,raw,sendText,sendVideo){
  const t=String(raw).trim().toLowerCase(),a=t.split(/\s+/),cmd=a[0],k=key(phone),d=await db(),isNewPlayer=!d.players[k],p=player(d,k),say=m=>sendText(chat,m),bet=Number(a[1]);
  if(["casino","casinó","juegos"].includes(cmd)){if(isNewPlayer)await save(d);return say(casinoHeader("✨ *BIENVENIDO A LA MESA*","━━━━━━━━━━━━━━━━━━━━")+"\n\n💳 *saldo* — consulta tus NOVACOINS\n🎁 *diario* — reclama +250\n🎰 *tragamonedas 100* — prueba tu suerte\n🃏 *blackjack 100* — únete a la mesa\n   *iniciar* · *pedir* · *plantarme*\n🎡 *ruleta abrir* — abre una ronda\n   *ruleta rojo 100* · *ruleta girar*\n\n👑 Fichas administradas exclusivamente por el administrador.");}
  if(["saldo","monedas","balance"].includes(cmd)){if(isNewPlayer)save(d).catch(()=>{});return say(casinoHeader("💳 *TU CARTERA*","━━━━━━━━━━━━━━━━━━━━")+"\n\n🪙 Saldo disponible\n      *"+fmt(p.coins)+" NOVACOINS*\n\n🏆 Victorias: *"+p.wins+"*\n💔 Derrotas: *"+p.losses+"*");}
@@ -84,7 +84,7 @@ export async function handleCasino(chat,phone,raw,sendText,sendGif){
   p.coins-=bet;const s=["🍒","🍋","🍇","🔔","💎","7️⃣"],r=[s[randomInt(6)],s[randomInt(6)],s[randomInt(6)]],same=r[0]===r[1]&&r[1]===r[2],pair=!same&&(r[0]===r[1]||r[0]===r[2]||r[1]===r[2]),mult=same?(r[0]==="7️⃣"?12:r[0]==="💎"?8:5):pair?2:0,win=bet*mult;
   p.coins+=win;if(win>bet)p.wins++;else p.losses++;await save(d);
   const message=casinoHeader("🎰 *TRAGAMONEDAS*","━━━━━━━━━━━━━━━━━━━━")+"\n\n╭──────────────────╮\n   "+r.join("   ")+"\n╰──────────────────╯\n\n"+(same?"💥 *¡JACKPOT! ¡TRES IGUALES!*":pair?"✨ *¡DOS SÍMBOLOS IGUALES!*":"😵 *Esta vez no hubo premio*")+"\n\n🎯 Apuesta: *"+fmt(bet)+" NOVACOINS*\n"+(win?"🏆 Premio: *+"+fmt(win)+" NOVACOINS*":"💸 Pérdida: *-"+fmt(bet)+" NOVACOINS*")+"\n💳 Saldo: *"+fmt(p.coins)+" NOVACOINS*";
-  await animateCasino(chat,sendGif,"slots",{symbols:r,win,bet,balance:p.coins},"");return true;
+  await animateCasino(chat,sendVideo,"slots",{symbols:r,win,bet,balance:p.coins},"");return true;
  }
  if(cmd==="ruleta"){
   const sub=a[1];
@@ -99,7 +99,7 @@ export async function handleCasino(chat,phone,raw,sendText,sendGif){
    rouletteTables.delete(chat);
    const message=casinoHeader("🎡 *RESULTADO DE LA RULETA*","━━━━━━━━━━━━━━━━━━━━")+"\n\n╭──────────────────╮\n       🎯 *"+n+" · "+color.toUpperCase()+"*\n╰──────────────────╯\n\n"+rows.join("\n")+"\n\n🏁 *Ronda terminada*\nEscribe *ruleta abrir* para jugar otra vez.";
    const totalWin=results.reduce((sum,row)=>sum+row.win,0);
-   await animateCasino(chat,sendGif,"roulette",{phase:"spinning",number:n,color,results,win:totalWin},"");return true;
+   await animateCasino(chat,sendVideo,"roulette",{phase:"spinning",number:n,color,results,win:totalWin},"");return true;
   }
   const choice=sub,amount=Number(a[2]),table=rouletteTables.get(chat);
   if(!["rojo","negro","verde"].includes(choice)||!Number.isSafeInteger(amount)||amount<10)return say("Usa *ruleta abrir* y luego *ruleta rojo 100*, *ruleta negro 100* o *ruleta verde 100*.");
@@ -115,23 +115,23 @@ export async function handleCasino(chat,phone,raw,sendText,sendGif){
   if(bet>p.coins)return say("💸 Saldo insuficiente.");
   let table=blackjackTables.get(chat);if(!table){table={players:{},order:[],started:false,dealer:[]};blackjackTables.set(chat,table);}
   p.coins-=bet;table.players[k]={bet,hand:[card(),card()],done:false};table.order.push(k);await save(d);
-  await animateCasino(chat,sendGif,"blackjack",blackjackAnimationData(table,d,null,false),"");return true;
+  await animateCasino(chat,sendVideo,"blackjack",blackjackAnimationData(table,d,null,false),"");return true;
  }
  if(cmd==="iniciar"){
   const table=blackjackTables.get(chat);if(!table||!Object.keys(table.players).length)return say("No hay jugadores inscritos. Únete con *blackjack 100*.");
   if(table.started)return say("La mesa ya está en juego.");
   table.started=true;table.dealer=[card(),card()];
-  const active=currentTurn(table);await animateCasino(chat,sendGif,"blackjack",blackjackAnimationData(table,d,active,false),"");return true;
+  const active=currentTurn(table);await animateCasino(chat,sendVideo,"blackjack",blackjackAnimationData(table,d,active,false),"");return true;
  }
  if(cmd==="pedir"||cmd==="plantarme"){
   const table=blackjackTables.get(chat);if(!table||!table.started)return say("No hay una mesa activa. Únete con *blackjack 100*.");
   const g=table.players[k];if(!g)return say("No estás inscrito en esta mesa.");
   const active=currentTurn(table);if(active!==k)return say("Espera tu turno. Ahora juega +"+active+".");
-  if(cmd==="pedir"){g.hand.push(card());const v=value(g.hand);if(v<=21){await animateCasino(chat,sendGif,"blackjack",blackjackAnimationData(table,d,k,false),"");return true;}g.done=true;}
+  if(cmd==="pedir"){g.hand.push(card());const v=value(g.hand);if(v<=21){await animateCasino(chat,sendVideo,"blackjack",blackjackAnimationData(table,d,k,false),"");return true;}g.done=true;}
   else g.done=true;
   const next=currentTurn(table);
-  if(next){await animateCasino(chat,sendGif,"blackjack",blackjackAnimationData(table,d,next,false),"");return true;}
-  return settleBlackjack(chat,table,d,sendText,sendGif);
+  if(next){await animateCasino(chat,sendVideo,"blackjack",blackjackAnimationData(table,d,next,false),"");return true;}
+  return settleBlackjack(chat,table,d,sendText,sendVideo);
  }
  return null;
 }
