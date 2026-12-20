@@ -235,7 +235,7 @@ export async function sendText(to, body, mentions = []) {
   const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
   const startedAt = Date.now();
   try {
-    const mentionJids = [...new Set((mentions || []).map(value => String(value || "").includes("@") ? String(value) : `${String(value || "").replace(/\\D/g, "")}@s.whatsapp.net`).filter(value => /^\\d{10,15}@s\\.whatsapp\\.net$/.test(value)))];
+    const mentionJids = [...new Set((mentions || []).map(value => String(value || "").includes("@") ? String(value) : `${String(value || "").replace(/\D/g, "")}@s.whatsapp.net`).filter(value => /^\d{10,15}@s\.whatsapp\.net$/.test(value)))];
     const result = await sock.sendMessage(jid, { text: String(body).slice(0, 4000), ...(mentionJids.length ? { mentions: mentionJids } : {}) });
     console.info("NOVA BOT · envío de texto completado:", { elapsedMs: Date.now() - startedAt, characters: String(body).length });
     return result;
@@ -291,7 +291,7 @@ export async function sendVideo(to, url, caption = "") {
 export async function sendImage(to, bytes, caption = "") {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
   const target = String(to);
-  const jid = target.includes("@") ? target : `${target.replace(/\\D/g, "")}@s.whatsapp.net`;
+  const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
   return sock.sendMessage(jid, {
     image: Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes),
     mimetype: "image/png",
