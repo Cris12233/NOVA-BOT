@@ -6,6 +6,7 @@ const ADMIN_PHONE="525577527789";
 const fmt=n=>Number(n).toLocaleString("es-MX");
 const key=p=>String(p||"").replace(/\D/g,"");
 const displayName=(name,phone)=>String(name||"").replace(/[\\*_~`]/g,"").trim().slice(0,28)||("+"+phone);
+const mention=id=>"@"+key(id);
 const dir=path.resolve(process.env.NOVA_CASINO_DATA_DIR||"./data"),file=path.join(dir,"casino.json");
 const blackjackTables=new Map(),rouletteTables=new Map();
 let queue=Promise.resolve();
@@ -35,7 +36,7 @@ function blackjackText(table,d,active=null,completed=false){
   const g=table.players[id],points=value(g.hand),p=player(d,id);
   const won=completed&&points<=21&&(dealerPoints>21||points>dealerPoints),draw=completed&&points<=21&&points===dealerPoints;
   const prize=completed?(won?g.bet*2:draw?g.bet:0):0;
-  lines.push((id===active?"🔸":"👤")+" *"+(g.name||("+"+id))+"*");
+  lines.push((id===active?"🔸":"👤")+" *"+mention(id)+"*");
   lines.push(panel(["🃏 "+hand(g.hand),"🎯 Puntos: *"+points+"*","🪙 Apuesta: "+fmt(g.bet),"💳 Saldo: "+fmt(p.coins)]));
   if(completed)lines.push(won?"🏆 *VICTORIA*  ·  +"+fmt(prize-g.bet)+" NOVACOINS":draw?"🤝 *EMPATE*  ·  recuperas "+fmt(prize):"💔 *DERROTA*  ·  -"+fmt(g.bet)+" NOVACOINS");
   else if(g.done)lines.push("☑️ Turno terminado");
@@ -44,7 +45,7 @@ function blackjackText(table,d,active=null,completed=false){
  }
  if(completed)lines.push("✦ *RONDA FINALIZADA* ✦","Crupier: *"+dealerPoints+" puntos*","Juega otra ronda con *.blackjack 100*.");
  else if(!table.started)lines.push("👥 Participantes: *"+table.order.length+"*","Cuando estén listos, escribe *.iniciar*.");
- else lines.push("🎯 Turno: *"+(active?"jugador "+String(active).slice(-4):"—")+"*","Usa *.pedir* o *.plantarme*.");
+ else lines.push("🎯 Turno: *"+(active?mention(active):"—")+"*","Usa *.pedir* o *.plantarme*.");
  return lines.join("\n");
 }
 async function settleBlackjack(chat,table,d,sendText){
@@ -59,7 +60,7 @@ async function settleBlackjack(chat,table,d,sendText){
 }
 
 export async function handleCasino(chat,phone,raw,sendText,senderName=""){
- const t=String(raw).trim().toLowerCase(),a=t.split(/\s+/),cmd=a[0],k=key(phone),d=await db(),isNewPlayer=!d.players[k],p=player(d,k),name=displayName(senderName,k),say=m=>sendText(chat,m),bet=Number(a[1]);
+ const t=String(raw).trim().toLowerCase(),a=t.split(/\s+/),cmd=a[0],k=key(phone),d=await db(),isNewPlayer=!d.players[k],p=player(d,k),name=displayName(senderName,k),say=m=>sendText(chat,m,[...String(m).matchAll(/@(\\d{10,15})/g)].map(match=>match[1])),bet=Number(a[1]);
 p.name=name;
  if(["casino","casinó","juegos"].includes(cmd)){
   if(isNewPlayer)await save(d);
@@ -103,7 +104,7 @@ p.name=name;
    const table=rouletteTables.get(chat);if(!table)return say("No hay ruleta abierta. Escribe *.ruleta abrir*.");
    const entries=Object.entries(table.bets);if(!entries.length)return say("Todavía nadie ha apostado.");
    const n=randomInt(37),color=rouletteColor(n),rows=[];
-   for(const [id,b] of entries){const pp=player(d,id),win=b.choice===color?b.amount*(color==="verde"?14:2):0;pp.coins+=win;if(win)pp.wins++;else pp.losses++;rows.push((win?"🏆":"💔")+" *"+(b.name||("+"+id))+"*  ·  "+(win?"+"+fmt(win):"-"+fmt(b.amount))+" fichas");}
+   for(const [id,b] of entries){const pp=player(d,id),win=b.choice===color?b.amount*(color==="verde"?14:2):0;pp.coins+=win;if(win)pp.wins++;else pp.losses++;rows.push((win?"🏆":"💔")+" *"+mention(id)+"*  ·  "+(win?"+"+fmt(win):"-"+fmt(b.amount))+" fichas");}
    await save(d);rouletteTables.delete(chat);
    const result=header("🎡 *RESULTADO DE LA RULETA*","✦━━━━━━━━━━━━━━━━━━✦")+"\n\n"+panel(["NÚMERO GANADOR","*"+(color==="rojo"?"🔴":color==="negro"?"⚫":"🟢")+" "+n+" · "+color.toUpperCase()+"*"])+"\n\n"+rows.join("\n")+"\n\n🏁 *RONDA FINALIZADA*\nEscribe *.ruleta abrir* para jugar otra vez.";
    return say(result);
@@ -134,7 +135,7 @@ p.name=name;
  if(cmd==="pedir"||cmd==="plantarme"){
   const table=blackjackTables.get(chat);if(!table||!table.started)return say("No hay una mesa activa. Únete con *.blackjack 100*.");
   const g=table.players[k];if(!g)return say("No estás inscrito en esta mesa.");
-  const active=currentTurn(table);if(active!==k)return say("Espera tu turno. Ahora juega +"+active+".");
+  const active=currentTurn(table);if(active!==k)return say("Espera tu turno. Ahora juega "+mention(active)+".");
   if(cmd==="pedir"){g.hand.push(card());const v=value(g.hand);if(v<=21){await save(d);return say(blackjackText(table,d,k,false));}g.done=true;}
   else g.done=true;
   const next=currentTurn(table);
