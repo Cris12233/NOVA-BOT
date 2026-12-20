@@ -203,7 +203,7 @@ export async function startWhatsApp(mode = "qr", phone = "", options = {}) {
         Promise.resolve()
           .then(async () => {
             console.info("NOVA BOT · iniciando comando:", { command: String(command).slice(0, 60) });
-            await messageHandler(chat, command, senderPhone);
+            await messageHandler(chat, command, senderPhone, message.pushName || message.verifiedBizName || "");
             console.info("NOVA BOT · comando procesado:", { command: String(command).slice(0, 60), elapsedMs: Date.now() - commandReceivedAt });
           })
           .catch(async (error) => {
