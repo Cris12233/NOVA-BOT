@@ -60,7 +60,7 @@ async function settleBlackjack(chat,table,d,sendText){
 }
 
 export async function handleCasino(chat,phone,raw,sendText,senderName=""){
- const t=String(raw).trim().toLowerCase(),a=t.split(/\s+/),cmd=a[0],k=key(phone),d=await db(),isNewPlayer=!d.players[k],p=player(d,k),name=displayName(senderName,k),say=m=>sendText(chat,m,[...String(m).matchAll(/@(\\d{10,15})/g)].map(match=>match[1])),bet=Number(a[1]);
+ const t=String(raw).trim().toLowerCase(),a=t.split(/\s+/),cmd=a[0],k=key(phone),d=await db(),isNewPlayer=!d.players[k],p=player(d,k),name=displayName(senderName,k),say=m=>sendText(chat,m,[...String(m).matchAll(/@(\d{10,15})/g)].map(match=>match[1])),bet=Number(a[1]);
 p.name=name;
  if(["casino","casinó","juegos"].includes(cmd)){
   if(isNewPlayer)await save(d);
