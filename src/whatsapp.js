@@ -265,7 +265,7 @@ export async function sendDocument(to, bytes, filename, mimeType, caption) {
 }
 
 
-export async function sendGif(to, url, caption = "") {
+export async function sendVideo(to, url, caption = "") {
   if (!sock || connectionState !== "connected") throw new Error("NOVA BOT todavía no está conectado a WhatsApp.");
   const target = String(to);
   const jid = target.includes("@") ? target : `${target.replace(/\D/g, "")}@s.whatsapp.net`;
@@ -283,8 +283,7 @@ export async function sendGif(to, url, caption = "") {
   return sock.sendMessage(jid, {
     video: bytes,
     mimetype: "video/mp4",
-    gifPlayback: true,
-    caption: String(caption).slice(0, 300)
+        caption: String(caption).slice(0, 300)
   });
 }
 
