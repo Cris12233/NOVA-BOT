@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-const W=480,FRAMES=30,FPS=20,GOLD="#f4ca70",CREAM="#fff3d2",MUTED="#b5a58a";
+const W=480,FRAMES=120,FPS=20,GOLD="#f4ca70",CREAM="#fff3d2",MUTED="#b5a58a";
 const FINAL_FRAME=FRAMES-4;
 const easeOut=t=>1-Math.pow(1-t,3);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
@@ -20,7 +20,7 @@ function slotArt(cx,cy,s){
  if(s==="7️⃣"||s==="7")return tx(cx,cy+27,"777",68,"#b88a42",900);
  return tx(cx,cy+25,s,74,"#8b3151",900);
 }
-function slotsSvg(d,f){const sy=d.symbols||["🍒","🍋","🍇"],roll=["7","♦","♣","♥","★","🍒","🍋","🍇"],done=f>=FINAL_FRAME;let reels="";for(let i=0;i<3;i++){let stopped=f>=13+i*4;let s=stopped?sy[i]:roll[(f*3+i*5+Math.floor(f/3))%roll.length];reels+='<rect x="'+(119+i*164)+'" y="382" width="146" height="206" rx="18" fill="#f8edda" stroke="#d5a84d" stroke-width="5"/>'+slotArt(192+i*164,485,s);}const body='<rect x="76" y="320" width="568" height="330" rx="34" fill="#080810" stroke="url(#gold)" stroke-width="9"/><rect x="96" y="340" width="528" height="290" rx="22" fill="url(#panel)" stroke="#a87935" stroke-width="2"/>'+reels+tx(360,700,done?(d.win>0?"¡PREMIO!":"SIN PREMIO"):"RODILLOS EN MOVIMIENTO",28,done&&d.win>0?GOLD:CREAM,900)+(done?tx(360,750,d.win>0?"+"+money(d.win)+" NOVACOINS":"-"+money(d.bet)+" NOVACOINS",30,d.win>0?GOLD:"#ef8d91",900)+tx(360,790,"APUESTA "+money(d.bet)+" · SALDO "+money(d.balance),18,CREAM,700):"");return base("TRAGAMONEDAS",done?"RESULTADO REAL DE TUS RODILLOS":"GIRA · GIRA · GIRA",body);}
+function slotsSvg(d,f){const sy=d.symbols||["🍒","🍋","🍇"],roll=["7","♦","♣","♥","★","🍒","🍋","🍇"],done=f>=FINAL_FRAME;let reels="";for(let i=0;i<3;i++){let stopped=f>=70+i*12;let s=stopped?sy[i]:roll[(f*3+i*5+Math.floor(f/3))%roll.length];reels+='<rect x="'+(119+i*164)+'" y="382" width="146" height="206" rx="18" fill="#f8edda" stroke="#d5a84d" stroke-width="5"/>'+slotArt(192+i*164,485,s);}const body='<rect x="76" y="320" width="568" height="330" rx="34" fill="#080810" stroke="url(#gold)" stroke-width="9"/><rect x="96" y="340" width="528" height="290" rx="22" fill="url(#panel)" stroke="#a87935" stroke-width="2"/>'+reels+tx(360,700,done?(d.win>0?"¡PREMIO!":"SIN PREMIO"):"RODILLOS EN MOVIMIENTO",28,done&&d.win>0?GOLD:CREAM,900)+(done?tx(360,750,d.win>0?"+"+money(d.win)+" NOVACOINS":"-"+money(d.bet)+" NOVACOINS",30,d.win>0?GOLD:"#ef8d91",900)+tx(360,790,"APUESTA "+money(d.bet)+" · SALDO "+money(d.balance),18,CREAM,700):"");return base("TRAGAMONEDAS",done?"RESULTADO REAL DE TUS RODILLOS":"GIRA · GIRA · GIRA",body);}
 const order=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26],reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 function polar(cx,cy,r,a){let q=(a-90)*Math.PI/180;return [cx+r*Math.cos(q),cy+r*Math.sin(q)];}
 function sector(cx,cy,r,a,b){let p=polar(cx,cy,r,a),q=polar(cx,cy,r,b);return "M"+cx+" "+cy+"L"+p[0]+" "+p[1]+"A"+r+" "+r+" 0 0 1 "+q[0]+" "+q[1]+"Z";}
@@ -103,11 +103,11 @@ async function encodeFrames(svgs,fps=FPS){if(!ffmpegPath)throw new Error("El cod
 export async function renderCasinoAnimation(type,data={}){
  let frames=[];
  if(type==="roulette"){
-  const pageCount=Math.max(1,Math.ceil((data.results||[]).length/8)),spinFrames=100,holdFrames=pageCount*24,totalFrames=spinFrames+holdFrames;
+  const pageCount=Math.max(1,Math.ceil((data.results||[]).length/8)),spinFrames=120,holdFrames=pageCount*24,totalFrames=spinFrames+holdFrames;
   for(let i=0;i<totalFrames;i++)frames.push(rouletteSvg(data,i,spinFrames,totalFrames));
   return encodeFrames(frames,24);
  }
- const totalFrames=type==="slots"?48:FRAMES;
+ const totalFrames=FRAMES;
  for(let i=0;i<totalFrames;i++){
   if(type==="slots")frames.push(slotsSvg(data,Math.round(i*(FRAMES-1)/(totalFrames-1))));
   else if(type==="blackjack")frames.push(blackjackSvg(data,i));
