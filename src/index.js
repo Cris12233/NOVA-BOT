@@ -400,7 +400,7 @@ async function handleAdminCommand(chat, senderPhone, text) {
   if (status) { const phone = normalizePhone(status[1]); const value = await getWhatsAppAccessStatus(phone); const labels = {approved:"✅ Autorizado",pending:"🕓 Pendiente",revoked:"🚫 Revocado",not_found:"No registrado"}; return sendText(chat, `Estado de +${phone}: ${labels[value] || value}.`); }
   return null;
 }
-async function handleMessage(chat, rawText, senderPhone) {
+async function handleMessage(chat, rawText, senderPhone, senderName = "") {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
   const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
@@ -422,7 +422,7 @@ async function handleMessage(chat, rawText, senderPhone) {
     return;
   }
   if (["ayuda","help","menu","menú"].includes(lower)) return sendText(chat, helpText(isAdmin));
-  if (casinoCommand) { const casinoReply = await handleCasino(chat, senderPhone, text, sendText); if (casinoReply !== null) return; }
+  if (casinoCommand) { const casinoReply = await handleCasino(chat, senderPhone, text, sendText, senderName); if (casinoReply !== null) return; }
   if (lower === "acceso" && isAdmin) return sendText(chat, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
   if (lower === "acceso") return denyAndRegister(chat, senderPhone);
   const listCommand = lower.match(/^lista(?: +([0-9]+))?$/);
