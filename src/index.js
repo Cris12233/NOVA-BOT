@@ -3,7 +3,7 @@ import express from "express";
 import readline from "node:readline";
 import { randomBytes } from "node:crypto";
 import {
-  sendText, sendDocument, sendVideo, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
+  sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
 } from "./whatsapp.js";
 import { searchSongs, getSongCatalogPage, sendSongAsFile, testMusicGoogleConnection, warmMusicCatalog } from "./music.js";
 import { handleCasino } from "./casino.js";
@@ -422,7 +422,7 @@ async function handleMessage(chat, rawText, senderPhone) {
     return;
   }
   if (["ayuda","help","menu","menú"].includes(lower)) return sendText(chat, helpText(isAdmin));
-  if (casinoCommand) { const casinoReply = await handleCasino(chat, senderPhone, text, sendText, sendVideo); if (casinoReply !== null) return; }
+  if (casinoCommand) { const casinoReply = await handleCasino(chat, senderPhone, text, sendText); if (casinoReply !== null) return; }
   if (lower === "acceso" && isAdmin) return sendText(chat, "👑 *ACCESO DE ADMINISTRADOR*\n\nTu número está reconocido como administrador de NOVA BOT. No necesitas solicitar autorización para buscar ni recibir canciones.");
   if (lower === "acceso") return denyAndRegister(chat, senderPhone);
   const listCommand = lower.match(/^lista(?: +([0-9]+))?$/);
