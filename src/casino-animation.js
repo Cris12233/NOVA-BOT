@@ -26,27 +26,26 @@ function polar(cx,cy,r,a){let q=(a-90)*Math.PI/180;return [cx+r*Math.cos(q),cy+r
 function sector(cx,cy,r,a,b){let p=polar(cx,cy,r,a),q=polar(cx,cy,r,b);return "M"+cx+" "+cy+"L"+p[0]+" "+p[1]+"A"+r+" "+r+" 0 0 1 "+q[0]+" "+q[1]+"Z";}
 function rouletteSvg(d,f,finalFrame=FRAMES-4,frameCount=FRAMES){
  const step=360/37,idx=order.indexOf(d.number),targetRotation=-(idx*step+step/2)-1800;
- const t=Math.min(1,f/finalFrame),progress=easeOut(t),rot=targetRotation*progress;
- const ballAngle=f>=finalFrame?0:1800*(1-progress),ball=polar(360,475,184,ballAngle),wedges="";
+ const t=Math.min(1,f/finalFrame),progress=1-Math.pow(1-t,5),rot=targetRotation*progress;
+ const ballAngle=1800*(1-progress),ball=polar(360,490,214,ballAngle),finished=f>=finalFrame,results=d.results||[],pageSize=8,pageCount=Math.max(1,Math.ceil(results.length/pageSize));
+ const page=finished?Math.min(pageCount-1,Math.floor((f-finalFrame)/24)):0;
  let wheel="";
  for(let i=0;i<37;i++){
-  const n=order[i],a=i*step,p=polar(360,475,140,a+step/2),color=n===0?"#16845b":reds.has(n)?"#a52c3a":"#171923";
-  wheel+='<path d="'+sector(360,475,178,a,a+step)+'" fill="'+color+'" stroke="#e5bd6b" stroke-width="2"/>'+tx(p[0],p[1]+5,n,12,"#fff3d2",700);
+  const n=order[i],a=i*step,p=polar(360,490,174,a+step/2),color=n===0?"#16845b":reds.has(n)?"#a52c3a":"#171923";
+  wheel+='<path d="'+sector(360,490,205,a,a+step)+'" fill="'+color+'" stroke="#e5bd6b" stroke-width="2.5"/>'+tx(p[0],p[1]+6,n,17,"#fff7df",900);
  }
- const finished=f>=finalFrame,results=d.results||[],pageSize=8,pageCount=Math.max(1,Math.ceil(results.length/pageSize));
- const page=finished?Math.min(pageCount-1,Math.floor((f-finalFrame)/30)):0;
- let body='<circle cx="360" cy="475" r="190" fill="#9b7137" stroke="'+GOLD+'" stroke-width="8"/><g transform="rotate('+rot+' 360 475)">'+wheel+'<circle cx="360" cy="475" r="55" fill="url(#gold)" stroke="#fff0ae" stroke-width="5"/><circle cx="360" cy="475" r="35" fill="#21152a"/></g><path d="M360 288l-15 34h30z" fill="#fff0ae" stroke="#6c4b21" stroke-width="4"/><circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="10" fill="#fff7d6" stroke="#8d672f" stroke-width="4"/>';
+ let body='<circle cx="360" cy="490" r="218" fill="#9b7137" stroke="'+GOLD+'" stroke-width="9"/><g transform="rotate('+rot+' 360 490)">'+wheel+'<circle cx="360" cy="490" r="62" fill="url(#gold)" stroke="#fff0ae" stroke-width="6"/><circle cx="360" cy="490" r="39" fill="#21152a" stroke="#8f6b36" stroke-width="3"/></g><path d="M360 270l-17 35h34z" fill="#fff0ae" stroke="#6c4b21" stroke-width="4"/><circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="12" fill="#fffdf1" stroke="#8d672f" stroke-width="4"/>';
  if(finished){
-  const colorFill=d.color==="rojo"?"#ef8585":d.color==="negro"?"#d8d8e4":"#62d6a0";
-  body+='<rect x="38" y="680" width="644" height="158" rx="16" fill="#100d18" stroke="url(#gold)" stroke-width="3"/>'+tx(360,710,d.number+" · "+String(d.color).toUpperCase(),25,colorFill,900);
+  const colorFill=d.color==="rojo"?"#ff9b9b":d.color==="negro"?"#e3e3ed":"#72e2ae";
+  body+='<rect x="38" y="730" width="644" height="108" rx="16" fill="#100d18" stroke="url(#gold)" stroke-width="3"/>'+tx(360,758,d.number+" · "+String(d.color).toUpperCase(),24,colorFill,900);
   results.slice(page*pageSize,(page+1)*pageSize).forEach((r,i)=>{
-   const y=733+i*13;
+   const y=780+i*12;
    body+=tx(55,y,(r.label||"JUGADOR")+" · "+String(r.choice||"").toUpperCase()+" · "+money(r.bet),9,CREAM,700,"start");
    body+=tx(665,y,(r.win>0?"GANÓ +"+money(r.win):"PERDIÓ")+" · SALDO "+money(r.balance),9,r.win>0?GOLD:CREAM,700,"end");
   });
-  if(pageCount>1)body+=tx(360,829,"PÁGINA "+(page+1)+" / "+pageCount+" · "+results.length+" JUGADORES",10,MUTED,700);
+  if(pageCount>1)body+=tx(360,825,"PÁGINA "+(page+1)+" / "+pageCount+" · "+results.length+" JUGADORES",10,MUTED,700);
  }else{
-  body+=tx(360,735,"LA RULETA ESTÁ GIRANDO",22,MUTED,800);
+  body+=tx(360,758,"LA RULETA ESTÁ GIRANDO",22,MUTED,800);
  }
  return base("RULETA EUROPEA",finished?"RESULTADOS · "+results.length+" PARTICIPANTES":"LA BOLA DESACELERA PROGRESIVAMENTE",body);
 }
@@ -104,9 +103,9 @@ async function encodeFrames(svgs,fps=FPS){if(!ffmpegPath)throw new Error("El cod
 export async function renderCasinoAnimation(type,data={}){
  let frames=[];
  if(type==="roulette"){
-  const pageCount=Math.max(1,Math.ceil((data.results||[]).length/8)),spinFrames=70,holdFrames=pageCount*30,totalFrames=spinFrames+holdFrames;
+  const pageCount=Math.max(1,Math.ceil((data.results||[]).length/8)),spinFrames=100,holdFrames=pageCount*24,totalFrames=spinFrames+holdFrames;
   for(let i=0;i<totalFrames;i++)frames.push(rouletteSvg(data,i,spinFrames,totalFrames));
-  return encodeFrames(frames,20);
+  return encodeFrames(frames,24);
  }
  const totalFrames=type==="slots"?48:FRAMES;
  for(let i=0;i<totalFrames;i++){
