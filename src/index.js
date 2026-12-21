@@ -378,7 +378,7 @@ function formatSearchPage(chatKey, pageNumber) {
   const songs = result.songs.slice((page - 1) * SEARCH_PAGE_SIZE, page * SEARCH_PAGE_SIZE);
   lastSearch.set(chatKey, songs);
   result.page = page;
-  const rows = songs.map((song, index) => `${index + 1}. *${song.title || "Sin título"}* — ${song.artist || "Artista desconocido"}${song.album ? " · Álbum: " + song.album : ""}`);
+  const rows = songs.map((song, index) => `${index + 1}. *${song.title || "Sin título"}* — ${song.artist || "Artista desconocido"}${song.album ? " · Álbum: " + song.album : ""}${song.source === "Openverse" ? " · 🌐 Openverse" : ""}`);
   return `🎵 *RESULTADOS NOVA MUSIC*\nBúsqueda: ${result.query}\nPágina ${page} de ${totalPages} · ${result.songs.length} canciones\n\n${rows.join("\n")}\n\nEnvía *enviar 1*, *enviar 2*, etc.\n` + (page < totalPages ? `Siguiente página: *siguiente* o *pagina ${page + 1}*` : "Llegaste al final de los resultados.") + (page > 1 ? `\nPágina anterior: *anterior*` : "");
 }
 async function denyAndRegister(chat, senderPhone) {
