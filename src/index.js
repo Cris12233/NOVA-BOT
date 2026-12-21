@@ -477,7 +477,7 @@ async function handleAdminCommand(chat, senderPhone, text) {
   return null;
 }
 async function handleMessage(chat, rawText, senderPhone, senderName = "") {
-  const text = String(rawText || "").trim();
+  const text = String(rawText || "").trim().replace(/^\\./, "");
   const lower = text.toLowerCase();
   const isAdmin = Boolean(adminNumber && normalizePhone(senderPhone) === adminNumber);
   const searchKey = `${chat}:${normalizePhone(senderPhone)}`;
@@ -545,8 +545,12 @@ async function handleMessage(chat, rawText, senderPhone, senderName = "") {
       searchResults.set(searchKey, { query, songs, page: 1 });
       return sendText(chat, formatSearchPage(searchKey, 1));
     } catch (error) {
-      console.error("[NOVA MUSIC] Error durante la búsqueda:", { query, source: sourceLabel, elapsedMs: Date.now() - searchStartedAt, message: String(error?.message || error), stack: error?.stack || null });
-      throw error;
+      const errorMessage = String(error?.message || error);
+      console.error("[NOVA MUSIC] Error durante la búsqueda:", { query, source: sourceLabel, elapsedMs: Date.now() - searchStartedAt, message: errorMessage, stack: error?.stack || null });
+      if (isWebSearch) {
+        return sendText(chat, "⚠️ La búsqueda externa no respondió esta vez. Inténtalo de nuevo más tarde. Tu catálogo de Google Drive sigue funcionando con *buscar*.");
+      }
+      return sendText(chat, "⚠️ No pude consultar tu catálogo NOVA MUSIC. Inténtalo de nuevo en un momento.");
     }
   }
   if (lower.startsWith("enviar ")) {
