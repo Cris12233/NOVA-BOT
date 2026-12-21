@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import {
   sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
 } from "./whatsapp.js";
-import { searchSongs, getSongCatalogPage, sendSongAsFile, testMusicGoogleConnection, warmMusicCatalog } from "./music.js";
+import { searchSongs, searchExternalSongs, getSongCatalogPage, sendSongAsFile, testMusicGoogleConnection, warmMusicCatalog } from "./music.js";
 import { handleCasino } from "./casino.js";
 import {
   normalizePhone,
@@ -349,7 +349,8 @@ function helpText(isAdmin) {
     "🎵 *¡Hola! Soy NOVA BOT*",
     "Puedo buscar canciones del catálogo NOVA MUSIC y enviarlas como archivo por WhatsApp.",
     "",
-    "• *buscar artista o título* — buscar canciones",
+    "• *buscar artista o título* — buscar en tu catálogo NOVA MUSIC",
+    "• *buscarweb artista o título* — buscar en fuentes externas",
     "• *siguiente* / *anterior* — cambiar página de resultados",
     "• *pagina 2* — ir a una página específica",
     "• *enviar 1* — recibir la canción como archivo",
@@ -483,7 +484,7 @@ async function handleMessage(chat, rawText, senderPhone, senderName = "") {
   // Detectar por el primer término para que errores de formato no silencien los juegos.
   const casinoCommand = /^(casino|casinó|juegos|saldo|monedas|balance|diario|slots|tragamonedas|ruleta|blackjack|pedir|plantarme|iniciar|dar|quitar)(?:\s|$)/.test(lower);
   const isUserCommand = casinoCommand || ["ayuda", "help", "menu", "menú", "acceso"].includes(lower) ||
-    /^(lista|lista +[0-9]+)$/.test(lower) || /^(siguiente|anterior|pagina +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("enviar ");
+    /^(lista|lista +[0-9]+)$/.test(lower) || /^(siguiente|anterior|pagina +[0-9]+)$/.test(lower) || lower.startsWith("buscar ") || lower.startsWith("buscarweb ") || lower.startsWith("enviar ");
   const restartCommand = isAdmin && lower === "r";
   const isAdminCommand = isAdmin && (/^(solicitudes|usuarios|botkeep|botkeep detalles)$/.test(lower) ||
     /^(aprobar|revocar|estado) +[+0-9 ()-]+$/.test(lower) || restartCommand);
@@ -524,25 +525,27 @@ async function handleMessage(chat, rawText, senderPhone, senderName = "") {
     if (!pageText) return sendText(chat, "No hay más páginas en esa dirección.");
     return sendText(chat, pageText);
   }
-  const requestsMusic = lower.startsWith("buscar ") || lower.startsWith("enviar ");
+  const requestsMusic = lower.startsWith("buscar ") || lower.startsWith("buscarweb ") || lower.startsWith("enviar ");
   if (requestsMusic && !isAdmin && !(await hasWhatsAppAccess(senderPhone))) return denyAndRegister(chat, senderPhone);
-  if (lower.startsWith("buscar ")) {
-    const query = text.slice(7).trim();
-    if (!query) return sendText(chat, "Escribe qué canción o artista buscas. Ejemplo: *buscar Shakira*");
+  if (lower.startsWith("buscarweb ") || lower.startsWith("buscar ")) {
+    const isWebSearch = lower.startsWith("buscarweb ");
+    const query = text.slice(isWebSearch ? 10 : 7).trim();
+    const commandExample = isWebSearch ? "*buscarweb música*" : "*buscar Shakira*";
+    if (!query) return sendText(chat, "Escribe qué canción o artista buscas. Ejemplo: " + commandExample);
     const searchStartedAt = Date.now();
-    console.info("[NOVA MUSIC] Búsqueda solicitada:", { query, chat: String(chat).endsWith("@g.us") ? "grupo" : "privado" });
-    // Confirmar recepción antes de consultar Google Drive para que el usuario
-    // no se quede sin respuesta mientras se carga o renueva el catálogo.
-    await sendText(chat, "🔎 *NOVA MUSIC*\nBuscando *" + query + "*…");
-    console.info("[NOVA MUSIC] Confirmación de búsqueda enviada; consultando catálogo.");
+    const sourceLabel = isWebSearch ? "fuentes externas" : "catálogo NOVA MUSIC";
+    console.info("[NOVA MUSIC] Búsqueda solicitada:", { query, source: sourceLabel, chat: String(chat).endsWith("@g.us") ? "grupo" : "privado" });
+    await sendText(chat, "🔎 *NOVA MUSIC*\nBuscando *" + query + "* en " + sourceLabel + "…");
     try {
-      const songs = await searchSongs(query);
-      console.info("[NOVA MUSIC] Búsqueda terminada:", { query, matches: songs.length, elapsedMs: Date.now() - searchStartedAt });
-      if (!songs.length) return sendText(chat, "No encontré canciones publicadas con ese nombre. Prueba con otro título o artista.");
+      const songs = isWebSearch ? await searchExternalSongs(query) : await searchSongs(query);
+      console.info("[NOVA MUSIC] Búsqueda terminada:", { query, source: sourceLabel, matches: songs.length, elapsedMs: Date.now() - searchStartedAt });
+      if (!songs.length) return sendText(chat, isWebSearch
+        ? "No encontré audios disponibles en las fuentes externas para esa búsqueda."
+        : "No encontré canciones en tu catálogo NOVA MUSIC. Prueba con otro título o artista.");
       searchResults.set(searchKey, { query, songs, page: 1 });
       return sendText(chat, formatSearchPage(searchKey, 1));
     } catch (error) {
-      console.error("[NOVA MUSIC] Error durante la búsqueda:", { query, elapsedMs: Date.now() - searchStartedAt, message: String(error?.message || error), stack: error?.stack || null });
+      console.error("[NOVA MUSIC] Error durante la búsqueda:", { query, source: sourceLabel, elapsedMs: Date.now() - searchStartedAt, message: String(error?.message || error), stack: error?.stack || null });
       throw error;
     }
   }
