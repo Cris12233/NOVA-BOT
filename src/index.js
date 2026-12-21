@@ -61,7 +61,7 @@ app.post("/luna-api/key", requireConnectSecret, async (req, res) => {
   }
   try {
     const filePath = path.resolve(process.cwd(), "api-key.json");
-    await writeFile(filePath, JSON.stringify({ apiKey }, null, 2) + "\\n", { encoding: "utf8", mode: 0o600 });
+    await writeFile(filePath, JSON.stringify({ apiKey }, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
     return res.json({ ok: true, message: "API key guardada en el servidor. No se muestra ni se publica en GitHub." });
   } catch (error) {
     console.error("[LUNA API] No se pudo guardar la clave privada:", String(error?.message || error));
