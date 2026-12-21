@@ -1,6 +1,8 @@
 import "dotenv/config";
 import express from "express";
 import readline from "node:readline";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { randomBytes } from "node:crypto";
 import {
   sendText, sendDocument, startWhatsApp, resumeWhatsApp, setMessageHandler, getWhatsAppStatus, getWhatsAppQrDataUrl
@@ -34,10 +36,26 @@ $("test").onclick=async()=>{try{$("result").textContent="Consultando servidor Lu
 </script></body></html>`);
 });
 
+async function loadLunaApiKey() {
+  const fromEnv = String(process.env.LUNA_DOWNLOAD_API_KEY || "").trim();
+  if (fromEnv) return fromEnv;
+  const candidates = [path.resolve(process.cwd(), "api-key.json"), path.resolve(process.cwd(), "config", "api-key.json")];
+  for (const filePath of candidates) {
+    try {
+      const parsed = JSON.parse(await readFile(filePath, "utf8"));
+      const key = String(parsed?.apiKey || parsed?.api_key || parsed?.key || "").trim();
+      if (key) return key;
+    } catch (error) {
+      if (error?.code !== "ENOENT") console.warn("[LUNA API] No se pudo leer api-key.json:", error.message);
+    }
+  }
+  return "";
+}
+
 app.post("/luna-api/test", requireConnectSecret, async (_req, res) => {
   res.set("Cache-Control", "no-store");
-  const apiKey = String(process.env.LUNA_DOWNLOAD_API_KEY || "").trim();
-  if (!apiKey) return res.status(400).json({ ok: false, code: "missing_api_key", message: "Falta LUNA_DOWNLOAD_API_KEY en las variables privadas del servidor." });
+  const apiKey = await loadLunaApiKey();
+  if (!apiKey) return res.status(400).json({ ok: false, code: "missing_api_key", message: "No se encontró la clave. Coloca api-key.json en la carpeta principal del servidor, con el campo apiKey." });
   try {
     const response = await fetch("https://apl.boxmine.xyz/api/yt/search?q=prueba", {
       headers: { "X-Client-Name": "luna-bot-v6", "X-API-Key": apiKey, "Accept": "application/json" },
