@@ -364,39 +364,14 @@ async function searchOpenverseSongs(query) {
 export async function searchSongs(query) {
   const clean = String(query || "").trim().slice(0, 100);
   if (!clean) return [];
-  const failures = [];
-  if (GOOGLE_FOLDER_ID) {
-    try {
-      const driveSongs = await searchDriveSongs(clean);
-      if (driveSongs.length) return driveSongs;
-      console.info("[NOVA MUSIC] Google Drive no encontró coincidencias; probando catálogo alternativo.");
-    } catch (error) {
-      failures.push("Google Drive: " + String(error?.message || error).slice(0, 120));
-      console.warn("[NOVA MUSIC] Google Drive no disponible; se probarán fuentes alternativas.", failures.at(-1));
-    }
-  }
-  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-    try {
-      const legacySongs = await searchSupabaseSongs(clean);
-      if (legacySongs.length) {
-        console.info("[NOVA MUSIC] Coincidencias encontradas en el catálogo Supabase.", { matches: legacySongs.length });
-        return legacySongs.map(song => ({ ...song, source: "NOVA MUSIC" }));
-      }
-    } catch (error) {
-      failures.push("Supabase: " + String(error?.message || error).slice(0, 120));
-      console.warn("[NOVA MUSIC] Supabase no disponible; se probará Openverse.", failures.at(-1));
-    }
-  }
-  try {
-    const openSongs = await searchOpenverseSongs(clean);
-    console.info("[NOVA MUSIC] Búsqueda alternativa Openverse completada.", { matches: openSongs.length });
-    return openSongs;
-  } catch (error) {
-    failures.push("Openverse: " + String(error?.message || error).slice(0, 120));
-    console.error("[NOVA MUSIC] Todas las fuentes de búsqueda fallaron.", failures);
-    if (failures.length) throw new Error("No se pudo consultar ninguna fuente musical. " + failures.join(" | "));
-    return [];
-  }
+  if (GOOGLE_FOLDER_ID) return searchDriveSongs(clean);
+  return searchSupabaseSongs(clean);
+}
+
+export async function searchExternalSongs(query) {
+  const clean = String(query || "").trim().slice(0, 100);
+  if (!clean) return [];
+  return searchOpenverseSongs(clean);
 }
 
 function safeFilename(value) {
