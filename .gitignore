@@ -5,3 +5,7 @@ npm-debug.log*
 
 bot_session/
 bot_session_nova/
+
+# Private API credentials
+api-key.json
+config/api-key.json
