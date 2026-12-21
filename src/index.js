@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import readline from "node:readline";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import {
@@ -30,8 +30,9 @@ app.get("/health", (_req, res) => res.json({ name: "NOVA BOT", status: "online",
 
 app.get("/luna-api", (_req, res) => {
   res.set("Cache-Control", "no-store");
-  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Prueba Luna API</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Luna API</h2><p>Prueba de conexión sin mostrar la API key.</p><input id="secret" type="password" placeholder="Clave privada NOVA_CONNECT_SECRET" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="test" style="padding:13px;width:100%">Probar API de Luna</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
+  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Prueba Luna API</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Luna API</h2><p>Guarda tu API key de Luna de forma privada en este servidor y después prueba la conexión.</p><input id="secret" type="password" placeholder="Clave privada NOVA_CONNECT_SECRET" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><input id="apiKey" type="password" placeholder="API key de Luna" autocomplete="off" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="saveKey" style="padding:13px;width:100%">Guardar API key en Enzonic</button><button id="test" style="padding:13px;width:100%;margin-top:8px">Probar API de Luna</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
 const $=id=>document.getElementById(id);
+$("saveKey").onclick=async()=>{try{$("result").textContent="Guardando clave privada en Enzonic…";const r=await fetch("/luna-api/key",{method:"POST",headers:{"Authorization":"Bearer "+$("secret").value.trim(),"Content-Type":"application/json"},body:JSON.stringify({apiKey:$("apiKey").value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.message||"No se pudo guardar");$("apiKey").value="";$("result").textContent="✅ "+d.message}catch(e){$("result").textContent="❌ "+e.message}};
 $("test").onclick=async()=>{try{$("result").textContent="Consultando servidor Luna…";const r=await fetch("/luna-api/test",{method:"POST",headers:{"Authorization":"Bearer "+$("secret").value.trim(),"Content-Type":"application/json"},body:"{}"});const d=await r.json();$("result").textContent=(d.ok?"✅ ":"❌ ")+d.message+"\\nHTTP: "+r.status+" · Código: "+(d.code||"sin código")}catch(e){$("result").textContent="❌ No se pudo completar la prueba: "+e.message}};
 </script></body></html>`);
 });
@@ -51,6 +52,22 @@ async function loadLunaApiKey() {
   }
   return "";
 }
+
+app.post("/luna-api/key", requireConnectSecret, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const apiKey = String(req.body?.apiKey || "").trim();
+  if (apiKey.length < 16 || apiKey.length > 1024) {
+    return res.status(400).json({ ok: false, message: "La API key no parece válida. Revisa que esté completa." });
+  }
+  try {
+    const filePath = path.resolve(process.cwd(), "api-key.json");
+    await writeFile(filePath, JSON.stringify({ apiKey }, null, 2) + "\\n", { encoding: "utf8", mode: 0o600 });
+    return res.json({ ok: true, message: "API key guardada en el servidor. No se muestra ni se publica en GitHub." });
+  } catch (error) {
+    console.error("[LUNA API] No se pudo guardar la clave privada:", String(error?.message || error));
+    return res.status(500).json({ ok: false, message: "Enzonic no permitió guardar el archivo privado. Revisa los permisos de archivos del servidor." });
+  }
+});
 
 app.post("/luna-api/test", requireConnectSecret, async (_req, res) => {
   res.set("Cache-Control", "no-store");
