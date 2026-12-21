@@ -544,6 +544,25 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
       bytes: bytes.length, elapsedMs: Date.now() - startedAt
     });
   } catch (error) {
+    // Si la descarga desde Drive/Supabase falla antes de enviar a WhatsApp,
+    // intenta una alternativa con licencia abierta en Openverse una sola vez.
+    if (stage !== "envio_whatsapp" && !song._fallbackAttempted && song.source !== "Openverse") {
+      try {
+        const fallbackQuery = [song.artist, song.title].filter(Boolean).join(" ").slice(0, 100);
+        if (fallbackQuery) {
+          const alternatives = await searchOpenverseSongs(fallbackQuery);
+          if (alternatives.length) {
+            console.warn("[NOVA MUSIC] Falló la fuente original; se intentará Openverse.", {
+              originalSource: song.source || (song.driveFileId ? "Google Drive" : "NOVA MUSIC"),
+              fallbackTitle: alternatives[0].title
+            });
+            return await sendSongAsFile({ ...alternatives[0], _fallbackAttempted: true }, recipient, sendWhatsAppDocument);
+          }
+        }
+      } catch (fallbackError) {
+        console.error("[NOVA MUSIC] También falló la fuente alternativa Openverse:", String(fallbackError?.message || fallbackError).slice(0, 180));
+      }
+    }
     const detail = {
       stage,
       filename,
