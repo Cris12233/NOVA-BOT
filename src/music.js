@@ -330,11 +330,73 @@ export async function getSongCatalogPage(page = 1, pageSize = 15) {
   };
 }
 
+async function searchOpenverseSongs(query) {
+  const clean = String(query || "").trim().slice(0, 180);
+  if (!clean) return [];
+  const url = new URL("https://api.openverse.org/v1/audio/");
+  url.searchParams.set("q", clean);
+  url.searchParams.set("page_size", "10");
+  url.searchParams.set("extension", "mp3");
+  url.searchParams.set("license", "cc0,by,by-sa");
+  url.searchParams.set("filter_dead", "true");
+  const response = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": "NOVA-BOT/1.0 (open audio search)" },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error("Openverse respondió HTTP " + response.status);
+  const data = await response.json();
+  return (Array.isArray(data.results) ? data.results : [])
+    .filter(item => item && item.url && /^https:\/\//i.test(item.url) && ["cc0", "by", "by-sa"].includes(String(item.license || "").toLowerCase()))
+    .map(item => ({
+      title: String(item.title || "Audio sin título").slice(0, 180),
+      artist: String(item.creator || "Artista desconocido").slice(0, 120),
+      album: "",
+      audio_url: item.url,
+      source: "Openverse",
+      license: item.license,
+      licenseUrl: item.license_url || "",
+      landingUrl: item.foreign_landing_url || "",
+      attribution: item.attribution || "",
+      size: Number(item.filesize || 0)
+    }));
+}
+
 export async function searchSongs(query) {
   const clean = String(query || "").trim().slice(0, 100);
   if (!clean) return [];
-  if (GOOGLE_FOLDER_ID) return searchDriveSongs(clean);
-  return searchSupabaseSongs(clean);
+  const failures = [];
+  if (GOOGLE_FOLDER_ID) {
+    try {
+      const driveSongs = await searchDriveSongs(clean);
+      if (driveSongs.length) return driveSongs;
+      console.info("[NOVA MUSIC] Google Drive no encontró coincidencias; probando catálogo alternativo.");
+    } catch (error) {
+      failures.push("Google Drive: " + String(error?.message || error).slice(0, 120));
+      console.warn("[NOVA MUSIC] Google Drive no disponible; se probarán fuentes alternativas.", failures.at(-1));
+    }
+  }
+  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+    try {
+      const legacySongs = await searchSupabaseSongs(clean);
+      if (legacySongs.length) {
+        console.info("[NOVA MUSIC] Coincidencias encontradas en el catálogo Supabase.", { matches: legacySongs.length });
+        return legacySongs.map(song => ({ ...song, source: "NOVA MUSIC" }));
+      }
+    } catch (error) {
+      failures.push("Supabase: " + String(error?.message || error).slice(0, 120));
+      console.warn("[NOVA MUSIC] Supabase no disponible; se probará Openverse.", failures.at(-1));
+    }
+  }
+  try {
+    const openSongs = await searchOpenverseSongs(clean);
+    console.info("[NOVA MUSIC] Búsqueda alternativa Openverse completada.", { matches: openSongs.length });
+    return openSongs;
+  } catch (error) {
+    failures.push("Openverse: " + String(error?.message || error).slice(0, 120));
+    console.error("[NOVA MUSIC] Todas las fuentes de búsqueda fallaron.", failures);
+    if (failures.length) throw new Error("No se pudo consultar ninguna fuente musical. " + failures.join(" | "));
+    return [];
+  }
 }
 
 function safeFilename(value) {
@@ -476,7 +538,7 @@ export async function sendSongAsFile(song, recipient, sendWhatsAppDocument) {
       bytes: bytes.length, elapsedMs: Date.now() - startedAt
     });
     const whatsappStartedAt = Date.now();
-    await sendWhatsAppDocument(recipient, bytes, filename, mimeType, song.title || "Canción de NOVA MUSIC");
+    await sendWhatsAppDocument(recipient, bytes, filename, mimeType, [song.title || "Canción de NOVA MUSIC", song.attribution || (song.license ? `Licencia ${song.license}${song.licenseUrl ? " · " + song.licenseUrl : ""}` : "")].filter(Boolean).join("\n"));
     console.log("[NOVA MUSIC] WhatsApp terminó de enviar el documento.", { whatsappElapsedMs: Date.now() - whatsappStartedAt });
     console.log("[NOVA MUSIC] Envío completado.", {
       bytes: bytes.length, elapsedMs: Date.now() - startedAt
