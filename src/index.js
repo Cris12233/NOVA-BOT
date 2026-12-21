@@ -26,6 +26,46 @@ const connectSecret = process.env.NOVA_CONNECT_SECRET;
 app.use(express.json({ limit: "32kb" }));
 app.get("/health", (_req, res) => res.json({ name: "NOVA BOT", status: "online", whatsapp: getWhatsAppStatus().status }));
 
+app.get("/luna-api", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA BOT · Prueba Luna API</title><body style="font:16px system-ui;background:#0b111b;color:#f4f7fb;padding:24px"><main style="max-width:440px;margin:auto;background:#172231;padding:22px;border-radius:16px"><h2>NOVA BOT · Luna API</h2><p>Prueba de conexión sin mostrar la API key.</p><input id="secret" type="password" placeholder="Clave privada NOVA_CONNECT_SECRET" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0"><button id="test" style="padding:13px;width:100%">Probar API de Luna</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></main><script>
+const $=id=>document.getElementById(id);
+$("test").onclick=async()=>{try{$("result").textContent="Consultando servidor Luna…";const r=await fetch("/luna-api/test",{method:"POST",headers:{"Authorization":"Bearer "+$("secret").value.trim(),"Content-Type":"application/json"},body:"{}"});const d=await r.json();$("result").textContent=(d.ok?"✅ ":"❌ ")+d.message+"\\nHTTP: "+r.status+" · Código: "+(d.code||"sin código")}catch(e){$("result").textContent="❌ No se pudo completar la prueba: "+e.message}};
+</script></body></html>`);
+});
+
+app.post("/luna-api/test", requireConnectSecret, async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  const apiKey = String(process.env.LUNA_DOWNLOAD_API_KEY || "").trim();
+  if (!apiKey) return res.status(400).json({ ok: false, code: "missing_api_key", message: "Falta LUNA_DOWNLOAD_API_KEY en las variables privadas del servidor." });
+  try {
+    const response = await fetch("https://apl.boxmine.xyz/api/yt/search?q=prueba", {
+      headers: { "X-Client-Name": "luna-bot-v6", "X-API-Key": apiKey, "Accept": "application/json" },
+      signal: AbortSignal.timeout(20000)
+    });
+    const raw = await response.text();
+    let data = null;
+    try { data = JSON.parse(raw); } catch {}
+    if (response.ok) {
+      const count = Array.isArray(data) ? data.length
+        : Array.isArray(data?.results) ? data.results.length
+        : Array.isArray(data?.result) ? data.result.length
+        : Array.isArray(data?.videos) ? data.videos.length : null;
+      return res.status(200).json({ ok: true, code: "api_key_accepted", message: "El servidor de Luna respondió correctamente. La clave fue aceptada.", httpStatus: response.status, results: count });
+    }
+    const code = response.status === 401 || response.status === 403 ? "key_rejected"
+      : response.status === 404 ? "endpoint_not_found" : "api_http_error";
+    const message = code === "key_rejected" ? "Luna rechazó la API key (401/403)."
+      : code === "endpoint_not_found" ? "El servidor respondió, pero la ruta de búsqueda no existe."
+      : "Luna respondió con HTTP " + response.status + ".";
+    return res.status(502).json({ ok: false, code, message, httpStatus: response.status });
+  } catch (error) {
+    const message = String(error?.message || error);
+    const code = /timeout|abort/i.test(message) ? "timeout" : "network_error";
+    return res.status(502).json({ ok: false, code, message: code === "timeout" ? "La API de Luna tardó demasiado en responder." : "No se pudo conectar con apl.boxmine.xyz: " + message.slice(0, 140) });
+  }
+});
+
 function requireConnectSecret(req, res, next) {
   if (!connectSecret) return res.status(503).json({ error: "Falta configurar NOVA_CONNECT_SECRET en Botkeep." });
   const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
